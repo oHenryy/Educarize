@@ -42,6 +42,45 @@ export const ATTACHMENT_CATEGORY_LABELS = {
   OTHER: "Outro",
 } as const;
 
+/** Ações registradas no log de atividades (ActivityAction no backend). */
+export const ACTIVITY_ACTION_LABELS = {
+  COURSE_CREATED: "Curso criado",
+  COURSE_UPDATED: "Curso atualizado",
+  COURSE_DELETED: "Curso excluído",
+  MODULE_CREATED: "Módulo criado",
+  MODULE_UPDATED: "Módulo atualizado",
+  MODULE_DELETED: "Módulo excluído",
+  LESSON_CREATED: "Aula criada",
+  LESSON_UPDATED: "Aula atualizada",
+  LESSON_DELETED: "Aula excluída",
+  QUIZ_CREATED: "Quiz criado",
+  QUIZ_UPDATED: "Quiz atualizado",
+  QUIZ_DELETED: "Quiz excluído",
+  LEARNING_PATH_CREATED: "Trilha criada",
+  LEARNING_PATH_UPDATED: "Trilha atualizada",
+  LEARNING_PATH_DELETED: "Trilha excluída",
+  LEARNING_PATH_ENROLLMENT_CREATED: "Matrícula em trilha",
+  ENROLLMENT_CREATED: "Matrícula criada",
+  ENROLLMENT_DELETED: "Matrícula cancelada",
+  CERTIFICATE_GENERATED: "Certificado gerado",
+  USER_CREATED: "Usuário criado",
+  USER_UPDATED: "Usuário atualizado",
+  USER_DELETED: "Usuário excluído",
+} as const;
+
+/** Tipos de recurso do log de atividades (ResourceType no backend). */
+export const RESOURCE_TYPE_LABELS = {
+  COURSE: "Curso",
+  MODULE: "Módulo",
+  LESSON: "Aula",
+  QUIZ: "Quiz",
+  LEARNING_PATH: "Trilha",
+  LEARNING_PATH_ENROLLMENT: "Matrícula em trilha",
+  ENROLLMENT: "Matrícula",
+  CERTIFICATE: "Certificado",
+  USER: "Usuário",
+} as const;
+
 /**
  * Rótulo de um valor; valores desconhecidos (ex.: um novo enum ainda sem tradução) aparecem como vieram,
  * e valores vazios usam `fallback`.

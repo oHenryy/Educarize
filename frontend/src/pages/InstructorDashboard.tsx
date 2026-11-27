@@ -1,204 +1,50 @@
-import { useEffect, useState } from "react";
-import { api, getErrorMessage } from "../api/client";
-
-interface InstructorDashboardStats {
-  totals: {
-    courses: number;
-    publishedCourses: number;
-    enrollments: number;
-    students: number;
-    lessons: number;
-    quizzes: number;
-    comments: number;
-    certificates: number;
-  };
-  courses: Array<{
-    id: string;
-    title: string;
-    status: string;
-    category: string;
-    enrollments: number;
-    modules: number;
-    createdAt: string;
-  }>;
-  enrollmentsOverTime: Array<{
-    date: string;
-    count: number;
-  }>;
-  completionRates: Array<{
-    courseId: string;
-    courseTitle: string;
-    completionRate: number;
-    totalStudents: number;
-    completedStudents: number;
-  }>;
-  quizPerformance: Array<{
-    quizId: string;
-    quizTitle: string;
-    courseTitle: string;
-    totalAttempts: number;
-    passedAttempts: number;
-    failedAttempts: number;
-    averageScore: number;
-    passRate: number;
-  }>;
-  topStudents: Array<{
-    userId: string;
-    userName: string;
-    userEmail: string;
-    coursesEnrolled: number;
-    lessonsCompleted: number;
-    certificatesEarned: number;
-    quizzesPassed: number;
-    averageQuizScore: number;
-  }>;
-  recentEnrollments: Array<{
-    id: string;
-    userName: string;
-    userEmail: string;
-    courseTitle: string;
-    enrolledAt: string;
-  }>;
-  recentComments: Array<{
-    id: string;
-    userName: string;
-    courseTitle: string;
-    lessonTitle: string;
-    content: string;
-    createdAt: string;
-  }>;
-  averageRatings: {
-    overallAverage: number;
-    byCourse: Array<{
-      courseId: string;
-      courseTitle: string;
-      averageRating: number;
-      totalReviews: number;
-    }>;
-  };
-}
+import { Navigate } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useInstructorStats } from "../api/dashboardQueries";
+import { DashboardSection, RecentComments, RecentEnrollments, StatCard } from "../components/dashboard/DashboardParts";
+import { EnrollmentsChart } from "../components/dashboard/EnrollmentsChart";
+import { useAuth } from "../context/useAuth";
 
 export default function InstructorDashboardPage() {
-  const [stats, setStats] = useState<InstructorDashboardStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
+  const { data: stats, isPending, error } = useInstructorStats(canManage);
 
-  useEffect(() => {
-    fetchStats();
-  }, []);
+  if (!canManage) return <Navigate to="/catalog" replace />;
+  if (isPending) return <div className="loading">Carregando dashboard...</div>;
+  if (error) return <div className="error">{getErrorMessage(error, "Erro ao carregar estatísticas")}</div>;
 
-  const fetchStats = async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<InstructorDashboardStats>("/instructor/dashboard/stats");
-      setStats(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar estatísticas"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading) return <div className="loading">Carregando dashboard...</div>;
-  if (error) return <div className="error">{error}</div>;
-  if (!stats) return null;
+  const { totals, averageRatings } = stats;
 
   return (
     <div className="instructor-dashboard">
       <header className="page-header">
         <div>
           <h1>Dashboard do Instrutor</h1>
-          <p className="muted">
-            Acompanhe o desempenho dos seus cursos, alunos, quizzes e avaliações em um só lugar.
-          </p>
+          <p className="muted">Acompanhe o desempenho dos seus cursos, alunos, quizzes e avaliações em um só lugar.</p>
         </div>
       </header>
 
       <div className="stats-grid">
-        <div className="stat-card">
-          <div className="stat-icon">📚</div>
-          <div className="stat-content">
-            <h3>Total de Cursos</h3>
-            <p className="stat-number">{stats.totals.courses}</p>
-            <small>{stats.totals.publishedCourses} publicados</small>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">👥</div>
-          <div className="stat-content">
-            <h3>Alunos</h3>
-            <p className="stat-number">{stats.totals.students}</p>
-            <small>{stats.totals.enrollments} matrículas</small>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">📖</div>
-          <div className="stat-content">
-            <h3>Aulas</h3>
-            <p className="stat-number">{stats.totals.lessons}</p>
-            <small>{stats.totals.quizzes} quizzes</small>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">🏆</div>
-          <div className="stat-content">
-            <h3>Certificados</h3>
-            <p className="stat-number">{stats.totals.certificates}</p>
-            <small>Emitidos</small>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">⭐</div>
-          <div className="stat-content">
-            <h3>Avaliação Média</h3>
-            <p className="stat-number">{stats.averageRatings.overallAverage.toFixed(1)}</p>
-            <small>de 5 estrelas</small>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <div className="stat-icon">💬</div>
-          <div className="stat-content">
-            <h3>Comentários</h3>
-            <p className="stat-number">{stats.totals.comments}</p>
-            <small>Total</small>
-          </div>
-        </div>
+        <StatCard icon="📚" label="Total de Cursos" value={totals.courses} hint={`${totals.publishedCourses} publicados`} />
+        <StatCard icon="👥" label="Alunos" value={totals.students} hint={`${totals.enrollments} matrículas`} />
+        <StatCard icon="📖" label="Aulas" value={totals.lessons} hint={`${totals.quizzes} quizzes`} />
+        <StatCard icon="🏆" label="Certificados" value={totals.certificates} hint="Emitidos" />
+        <StatCard
+          icon="⭐"
+          label="Avaliação Média"
+          value={averageRatings.overallAverage.toFixed(1)}
+          hint="de 5 estrelas"
+        />
+        <StatCard icon="💬" label="Comentários" value={totals.comments} hint="Total" />
       </div>
 
       <div className="dashboard-grid">
-        <div className="dashboard-section">
-          <h2>Matrículas (Últimos 30 dias)</h2>
-          <div className="chart-container">
-            <div className="simple-chart">
-              {stats.enrollmentsOverTime.map((item, index) => {
-                const maxCount = Math.max(...stats.enrollmentsOverTime.map((i) => i.count), 1);
-                const height = maxCount > 0 ? Math.max((item.count / maxCount) * 100, 2) : 2;
-                return (
-                  <div key={index} className="chart-bar-container">
-                    <div
-                      className="chart-bar"
-                      style={{ height: `${height}%` }}
-                      title={`${item.date}: ${item.count} matrícula${item.count !== 1 ? "s" : ""}`}
-                    >
-                      {item.count > 0 && <span className="chart-value">{item.count}</span>}
-                    </div>
-                    <small className="chart-label">
-                      {new Date(item.date).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}
-                    </small>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <DashboardSection title="Matrículas (Últimos 30 dias)">
+          <EnrollmentsChart days={stats.enrollmentsOverTime} />
+        </DashboardSection>
 
-        <div className="dashboard-section">
-          <h2>Taxa de Conclusão por Curso</h2>
+        <DashboardSection title="Taxa de Conclusão por Curso">
           <div className="completion-list">
             {stats.completionRates.length === 0 ? (
               <p className="muted">Nenhum dado disponível</p>
@@ -210,10 +56,7 @@ export default function InstructorDashboardPage() {
                     <span className="completion-percentage">{course.completionRate}%</span>
                   </div>
                   <div className="completion-bar">
-                    <div
-                      className="completion-fill"
-                      style={{ width: `${course.completionRate}%` }}
-                    ></div>
+                    <div className="completion-fill" style={{ width: `${course.completionRate}%` }}></div>
                   </div>
                   <small>
                     {course.completedStudents} de {course.totalStudents} alunos completaram
@@ -222,12 +65,11 @@ export default function InstructorDashboardPage() {
               ))
             )}
           </div>
-        </div>
+        </DashboardSection>
       </div>
 
       <div className="dashboard-grid">
-        <div className="dashboard-section">
-          <h2>Desempenho em Quizzes</h2>
+        <DashboardSection title="Desempenho em Quizzes">
           <div className="quiz-performance-list">
             {stats.quizPerformance.length === 0 ? (
               <p className="muted">Nenhum quiz disponível</p>
@@ -262,10 +104,9 @@ export default function InstructorDashboardPage() {
               ))
             )}
           </div>
-        </div>
+        </DashboardSection>
 
-        <div className="dashboard-section">
-          <h2>Top Alunos</h2>
+        <DashboardSection title="Top Alunos">
           <div className="top-students-list">
             {stats.topStudents.length === 0 ? (
               <p className="muted">Nenhum aluno ainda</p>
@@ -297,77 +138,45 @@ export default function InstructorDashboardPage() {
               ))
             )}
           </div>
-        </div>
+        </DashboardSection>
       </div>
 
       <div className="dashboard-grid">
-        <div className="dashboard-section">
-          <h2>Avaliações dos Cursos</h2>
+        <DashboardSection title="Avaliações dos Cursos">
           <div className="ratings-list">
-            {stats.averageRatings.byCourse.length === 0 ? (
+            {averageRatings.byCourse.length === 0 ? (
               <p className="muted">Nenhuma avaliação ainda</p>
             ) : (
-              stats.averageRatings.byCourse.map((rating) => (
-                <div key={rating.courseId} className="rating-item">
-                  <div className="rating-header">
-                    <strong>{rating.courseTitle}</strong>
-                    <div className="rating-stars">
-                      {"★".repeat(Math.round(rating.averageRating))}
-                      {"☆".repeat(5 - Math.round(rating.averageRating))}
-                      <span className="rating-value">{rating.averageRating.toFixed(1)}</span>
+              averageRatings.byCourse.map((rating) => {
+                const stars = Math.round(rating.averageRating);
+                return (
+                  <div key={rating.courseId} className="rating-item">
+                    <div className="rating-header">
+                      <strong>{rating.courseTitle}</strong>
+                      <div className="rating-stars" aria-label={`${rating.averageRating.toFixed(1)} de 5 estrelas`}>
+                        {"★".repeat(stars)}
+                        {"☆".repeat(5 - stars)}
+                        <span className="rating-value">{rating.averageRating.toFixed(1)}</span>
+                      </div>
                     </div>
+                    <small>
+                      {rating.totalReviews} {rating.totalReviews === 1 ? "avaliação" : "avaliações"}
+                    </small>
                   </div>
-                  <small>{rating.totalReviews} {rating.totalReviews === 1 ? "avaliação" : "avaliações"}</small>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
-        </div>
+        </DashboardSection>
 
-        <div className="dashboard-section">
-          <h2>Matrículas Recentes</h2>
-          <div className="recent-list">
-            {stats.recentEnrollments.length === 0 ? (
-              <p className="muted">Nenhuma matrícula recente</p>
-            ) : (
-              stats.recentEnrollments.map((enrollment) => (
-                <div key={enrollment.id} className="recent-item">
-                  <div className="recent-item-content">
-                    <strong>{enrollment.userName}</strong>
-                    <small>{enrollment.courseTitle}</small>
-                  </div>
-                  <div className="recent-item-meta">
-                    <small>{new Date(enrollment.enrolledAt).toLocaleDateString("pt-BR")}</small>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+        <DashboardSection title="Matrículas Recentes">
+          <RecentEnrollments enrollments={stats.recentEnrollments} />
+        </DashboardSection>
       </div>
 
-      <div className="dashboard-section full-width">
-        <h2>Comentários Recentes</h2>
-        <div className="comments-list-dashboard">
-          {stats.recentComments.length === 0 ? (
-            <p className="muted">Nenhum comentário recente</p>
-          ) : (
-            stats.recentComments.map((comment) => (
-              <div key={comment.id} className="comment-item-dashboard">
-                <div className="comment-header-dashboard">
-                  <strong>{comment.userName}</strong>
-                  <small>{new Date(comment.createdAt).toLocaleDateString("pt-BR")}</small>
-                </div>
-                <div className="comment-meta-dashboard">
-                  <span>{comment.courseTitle}</span> • <span>{comment.lessonTitle}</span>
-                </div>
-                <p className="comment-content-dashboard">{comment.content}</p>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      <DashboardSection title="Comentários Recentes" fullWidth>
+        <RecentComments comments={stats.recentComments} />
+      </DashboardSection>
     </div>
   );
 }
-

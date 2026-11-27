@@ -178,7 +178,7 @@ Educarize/
 - **Dados da API:** sempre por TanStack Query (`src/api/*Queries.ts`), com as chaves em `src/api/queryClient.ts`.
   Quem altera dados invalida as chaves afetadas, em vez de recarregar listas manualmente. O cache é limpo quando
   o usuário muda (login, logout ou sessão expirada).
-- **Validação:** os campos de curso, trilha, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
+- **Validação:** os campos de curso, trilha, categoria, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
   importados no frontend como `@shared/content`. Uma regra nova vale para a API e para o formulário ao mesmo tempo.
 - **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
   `src/utils/labels.ts`, nunca crus.
@@ -186,8 +186,13 @@ Educarize/
 - **Cards de curso:** catálogo, busca e favoritos usam o mesmo `components/course/CourseCard.tsx`; as ações de
   cada tela entram como filhos do card.
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) as mensagens, as notificações, a administração e as
-telas de conta; a migração pode ser feita aos poucos.
+- **Painéis:** os painéis do administrador e do instrutor montam a tela com `components/dashboard/` (cartões de
+  números, seções, listas de contagem e atividade recente, gráfico de matrículas).
+- **Datas:** formate com `src/utils/date.ts`. Datas sem hora vindas da API ("2026-11-05") usam `formatDayKey`:
+  `new Date("2026-11-05")` é meia-noite em UTC, que no Brasil ainda é o dia anterior.
+
+Ainda seguem o padrão antigo (busca manual com `useEffect`) as mensagens, as notificações e as telas de conta; a
+migração pode ser feita aos poucos.
 
 ### Como Rodar
 

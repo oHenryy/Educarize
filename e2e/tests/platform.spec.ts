@@ -541,6 +541,40 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(p.getByText("Nenhum usuário encontrado")).toBeVisible();
   });
 
+  test("painéis e administração: matrículas do dia, categoria nova e logs de trilha", async () => {
+    // O gráfico do instrutor termina no dia de hoje (a data vem sem hora e não pode voltar um dia pelo fuso).
+    const today = new Date();
+    const todayLabel = `${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const a = ana.page;
+    await a.goto("/instructor/dashboard");
+    const lastBar = a.locator(".chart-bar-container").last();
+    await expect(lastBar.locator(".chart-label")).toHaveText(todayLabel);
+    await expect(lastBar.locator(".chart-value")).toBeVisible();
+    await expect(a.locator(".dashboard-section", { hasText: "Matrículas Recentes" })).toContainText("Bia Aluna");
+
+    const p = admin.page;
+    await p.goto("/admin/dashboard");
+    await expect(p.locator(".stat-card", { hasText: "Usuários" }).locator(".stat-number")).toHaveText(/\d+/);
+
+    const categoryName = `Categoria ${uid}`;
+    await p.goto("/admin/categories");
+    await p.getByRole("button", { name: "+ Nova Categoria" }).click();
+    await p.getByRole("button", { name: "Criar Categoria" }).click();
+    await expect(p.locator(".field-error")).toHaveText("Nome é obrigatório");
+    await p.fill("#categoryName", categoryName);
+    await p.getByRole("button", { name: "Criar Categoria" }).click();
+    await expect(p.getByText("Categoria criada com sucesso!")).toBeVisible();
+    await expect(p.locator(".data-table")).toContainText(categoryName);
+    // A categoria nova já aparece no filtro do catálogo (o cache de categorias foi atualizado).
+    await p.getByRole("link", { name: "Catálogo" }).click();
+    await expect(p.getByLabel("Categoria").locator("option", { hasText: categoryName })).toHaveCount(1);
+
+    await p.goto("/admin/activity-logs");
+    await p.getByLabel("Ação:").selectOption({ label: "Trilha criada" });
+    await expect(p.locator(".data-table tbody tr").first().locator(".badge")).toHaveText("Trilha criada");
+    await expect(p.locator(".data-table tbody tr").first().locator(".badge-secondary")).toHaveText("Trilha");
+  });
+
   test("admin transfere o conteúdo, exclui a autora e a sessão dela é encerrada", async () => {
     const p = admin.page;
     await p.goto("/admin/users");

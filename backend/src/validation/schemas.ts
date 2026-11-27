@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PREFERENCE_CATEGORIES, type PreferenceCategory } from "../services/notificationService";
 import {
+  categoryFields,
   courseFields,
   courseStatus,
   id,
@@ -83,10 +84,7 @@ export const resetPasswordBody = z.object({ newPassword: password("A senha") });
 export const transferContentBody = z.object({ targetUserId: id });
 
 // ---------- catálogo ----------
-export const categoryBody = z.object({
-  name: text("Nome", 80),
-  description: optionalText("Descrição", 500),
-});
+export const categoryBody = z.object(categoryFields);
 
 export const createCourseBody = z.object(courseFields);
 

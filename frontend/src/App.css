@@ -1580,14 +1580,12 @@
   font-weight: 600;
 }
 
-.role-stats,
 .status-stats {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.role-item,
 .status-item {
   display: flex;
   justify-content: space-between;
@@ -1597,13 +1595,11 @@
   border-radius: 6px;
 }
 
-.role-name,
 .status-name {
   font-weight: 500;
   text-transform: capitalize;
 }
 
-.role-count,
 .status-count {
   font-weight: 600;
   color: #6366f1;
@@ -2777,38 +2773,6 @@
   font-size: 14px;
   font-weight: 600;
   color: #111827;
-}
-
-.comments-list-dashboard {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 16px;
-}
-
-.comment-item-dashboard {
-  padding: 16px;
-  background: #f9fafb;
-  border-radius: 8px;
-}
-
-.comment-header-dashboard {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.comment-meta-dashboard {
-  font-size: 12px;
-  color: #6b7280;
-  margin-bottom: 8px;
-}
-
-.comment-content-dashboard {
-  margin: 0;
-  color: #374151;
-  line-height: 1.5;
 }
 
 /* Advanced Search */

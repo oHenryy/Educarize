@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { getErrorStatus } from "./client";
+import type { ActivityLogParams } from "./adminQueries";
 import type { AdvancedSearchParams, CatalogParams } from "./catalogQueries";
 
 /** Cache de dados da API (TanStack Query), compartilhado pelo app inteiro. */
@@ -47,6 +48,14 @@ export const queryKeys = {
   anyPath: ["path"] as const,
   path: (pathId: string) => ["path", pathId] as const,
   pathProgress: (pathId: string) => ["path", pathId, "progress"] as const,
+
+  /** Prefixo de tudo da administração (estatísticas, usuários e logs). */
+  admin: ["admin"] as const,
+  adminStats: ["admin", "stats"] as const,
+  adminUsers: (params: { page: number; search: string }) => ["admin", "users", params] as const,
+  transferCandidates: ["admin", "transfer-candidates"] as const,
+  activityLogs: (params: ActivityLogParams) => ["admin", "logs", params] as const,
+  instructorStats: ["instructor", "stats"] as const,
 
   lessonNotes: (lessonId: string) => ["notes", lessonId] as const,
   quizAttempts: (quizId: string) => ["quiz", quizId, "attempts"] as const,

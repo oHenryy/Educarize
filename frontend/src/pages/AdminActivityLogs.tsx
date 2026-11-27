@@ -1,125 +1,30 @@
-import { useEffect, useState } from "react";
-import { api, getErrorMessage, getErrorStatus } from "../api/client";
-import type { QueryParams } from "../types";
+import { useState } from "react";
+import { useActivityLogs, type ActivityLogParams } from "../api/adminQueries";
+import { getErrorMessage } from "../api/client";
+import { Pagination } from "../components/Pagination";
+import { formatDateTime } from "../utils/date";
+import { ACTIVITY_ACTION_LABELS, RESOURCE_TYPE_LABELS, labelOf, optionsOf } from "../utils/labels";
+import { useDebouncedValue } from "../utils/useDebouncedValue";
 
-interface ActivityLog {
-  id: string;
-  action: string;
-  description: string | null;
-  resourceId: string | null;
-  resourceType: string | null;
-  userId: string | null;
-  createdAt: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-  } | null;
-}
-
-interface ActivityLogsResponse {
-  logs: ActivityLog[];
-  pagination: {
-    page: number;
-    limit: number;
-    total: number;
-    totalPages: number;
-  };
-}
-
-const ACTION_LABELS: Record<string, string> = {
-  COURSE_CREATED: "Curso Criado",
-  COURSE_UPDATED: "Curso Atualizado",
-  COURSE_DELETED: "Curso Deletado",
-  LESSON_CREATED: "Aula Criada",
-  LESSON_UPDATED: "Aula Atualizada",
-  LESSON_DELETED: "Aula Deletada",
-  MODULE_CREATED: "Módulo Criado",
-  MODULE_UPDATED: "Módulo Atualizado",
-  MODULE_DELETED: "Módulo Deletado",
-  USER_CREATED: "Usuário Criado",
-  USER_UPDATED: "Usuário Atualizado",
-  USER_DELETED: "Usuário Deletado",
-  ENROLLMENT_CREATED: "Matrícula Criada",
-  ENROLLMENT_DELETED: "Matrícula Cancelada",
-  QUIZ_CREATED: "Quiz Criado",
-  QUIZ_UPDATED: "Quiz Atualizado",
-  QUIZ_DELETED: "Quiz Deletado",
-  CERTIFICATE_GENERATED: "Certificado Gerado",
-};
-
-const RESOURCE_TYPE_LABELS: Record<string, string> = {
-  COURSE: "Curso",
-  LESSON: "Aula",
-  MODULE: "Módulo",
-  USER: "Usuário",
-  ENROLLMENT: "Matrícula",
-  QUIZ: "Quiz",
-  CERTIFICATE: "Certificado",
-};
+type Filters = Omit<ActivityLogParams, "page">;
 
 export default function AdminActivityLogsPage() {
-  const [logs, setLogs] = useState<ActivityLogsResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>({ action: "", resourceType: "", userId: "" });
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({
-    action: "",
-    resourceType: "",
-    userId: "",
-  });
+  // O ID é digitado: a consulta espera o usuário parar.
+  const userId = useDebouncedValue(filters.userId.trim());
+  const logsQuery = useActivityLogs({ ...filters, userId, page });
 
-  useEffect(() => {
-    async function fetchLogs() {
-      try {
-        const params: QueryParams = { page, limit: 50 };
-        if (filters.action) params.action = filters.action;
-        if (filters.resourceType) params.resourceType = filters.resourceType;
-        if (filters.userId) params.userId = filters.userId;
-
-        const res = await api.get<ActivityLogsResponse>("/activity-logs", { params });
-        setLogs(res.data);
-      } catch (err) {
-        if (getErrorStatus(err) === 403) {
-          setError("Você não tem permissão para acessar esta página");
-        } else if (getErrorStatus(err) === 401) {
-          setError("Sua sessão expirou. Por favor, faça login novamente.");
-        } else {
-          setError(getErrorMessage(err, "Erro ao carregar logs"));
-        }
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    fetchLogs();
-  }, [page, filters]);
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleString("pt-BR", {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+  // Mudar um filtro volta para a primeira página.
+  const changeFilter = (change: Partial<Filters>) => {
+    setFilters((prev) => ({ ...prev, ...change }));
+    setPage(1);
   };
 
-  if (loading) return <div className="loading">Carregando logs...</div>;
-  if (error) return <div className="error">{error}</div>;
-  if (!logs) {
-    return (
-      <div className="admin-page">
-        <div className="empty-state">
-          <h3>Nenhum log encontrado</h3>
-          <p className="muted">
-            Assim que ações forem realizadas no sistema, elas aparecerão aqui para auditoria.
-          </p>
-        </div>
-      </div>
-    );
-  }
+  if (logsQuery.isPending) return <div className="loading">Carregando logs...</div>;
+  if (logsQuery.isError) return <div className="error">{getErrorMessage(logsQuery.error, "Erro ao carregar logs")}</div>;
+
+  const { logs, pagination } = logsQuery.data;
 
   return (
     <div className="admin-page">
@@ -130,21 +35,16 @@ export default function AdminActivityLogsPage() {
             Acompanhe todas as ações relevantes realizadas na plataforma para fins de auditoria e segurança.
           </p>
         </div>
+        <div className="users-info">Total: {pagination.total} registros</div>
       </header>
 
       <div className="filters-section" style={{ marginBottom: "20px" }}>
         <div className="filter-group">
           <label>
             Ação:
-            <select
-              value={filters.action}
-              onChange={(e) => {
-                setFilters({ ...filters, action: e.target.value });
-                setPage(1);
-              }}
-            >
+            <select value={filters.action} onChange={(e) => changeFilter({ action: e.target.value })}>
               <option value="">Todas</option>
-              {Object.entries(ACTION_LABELS).map(([value, label]) => (
+              {optionsOf(ACTIVITY_ACTION_LABELS).map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -153,15 +53,9 @@ export default function AdminActivityLogsPage() {
           </label>
           <label>
             Tipo de Recurso:
-            <select
-              value={filters.resourceType}
-              onChange={(e) => {
-                setFilters({ ...filters, resourceType: e.target.value });
-                setPage(1);
-              }}
-            >
+            <select value={filters.resourceType} onChange={(e) => changeFilter({ resourceType: e.target.value })}>
               <option value="">Todos</option>
-              {Object.entries(RESOURCE_TYPE_LABELS).map(([value, label]) => (
+              {optionsOf(RESOURCE_TYPE_LABELS).map(({ value, label }) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -173,10 +67,7 @@ export default function AdminActivityLogsPage() {
             <input
               type="text"
               value={filters.userId}
-              onChange={(e) => {
-                setFilters({ ...filters, userId: e.target.value });
-                setPage(1);
-              }}
+              onChange={(e) => changeFilter({ userId: e.target.value })}
               placeholder="Filtrar por ID do usuário"
             />
           </label>
@@ -196,41 +87,33 @@ export default function AdminActivityLogsPage() {
             </tr>
           </thead>
           <tbody>
-            {logs.logs.length === 0 ? (
+            {logs.length === 0 ? (
               <tr>
                 <td colSpan={6} style={{ textAlign: "center" }}>
                   Nenhum log encontrado
                 </td>
               </tr>
             ) : (
-              logs.logs.map((log) => (
+              logs.map((log) => (
                 <tr key={log.id}>
-                  <td>{formatDate(log.createdAt)}</td>
+                  <td>{formatDateTime(log.createdAt)}</td>
                   <td>
-                    <span className="badge">{ACTION_LABELS[log.action] || log.action}</span>
+                    <span className="badge">{labelOf(ACTIVITY_ACTION_LABELS, log.action)}</span>
                   </td>
                   <td>{log.description || "-"}</td>
-                  <td>
-                    {log.user ? (
-                      <>
-                        {log.user.name} ({log.user.email})
-                      </>
-                    ) : (
-                      "Sistema"
-                    )}
-                  </td>
+                  <td>{log.user ? `${log.user.name} (${log.user.email})` : "Sistema"}</td>
                   <td>
                     {log.resourceType ? (
-                      <span className="badge-secondary">
-                        {RESOURCE_TYPE_LABELS[log.resourceType] || log.resourceType}
-                      </span>
+                      <span className="badge-secondary">{labelOf(RESOURCE_TYPE_LABELS, log.resourceType)}</span>
                     ) : (
                       "-"
                     )}
                   </td>
                   <td>
                     {log.resourceId ? (
-                      <code style={{ fontSize: "0.85em" }}>{log.resourceId.substring(0, 8)}...</code>
+                      <code style={{ fontSize: "0.85em" }} title={log.resourceId}>
+                        {log.resourceId.substring(0, 8)}...
+                      </code>
                     ) : (
                       "-"
                     )}
@@ -242,28 +125,7 @@ export default function AdminActivityLogsPage() {
         </table>
       </div>
 
-      {logs.pagination.totalPages > 1 && (
-        <div className="pagination">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="btn-secondary"
-          >
-            Anterior
-          </button>
-          <span>
-            Página {logs.pagination.page} de {logs.pagination.totalPages} ({logs.pagination.total} total)
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(logs.pagination.totalPages, p + 1))}
-            disabled={page === logs.pagination.totalPages}
-            className="btn-secondary"
-          >
-            Próxima
-          </button>
-        </div>
-      )}
+      <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />
     </div>
   );
 }
-

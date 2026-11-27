@@ -106,3 +106,9 @@ export const questionFields = {
 
 /** Ordem de exibição (usada pela API; os formulários calculam a posição sozinhos). */
 export const order = intRange("Ordem", 0, 10000).optional();
+
+// ---------- categoria ----------
+export const categoryFields = {
+  name: text("Nome", 80),
+  description: optionalText("Descrição", 500),
+};
