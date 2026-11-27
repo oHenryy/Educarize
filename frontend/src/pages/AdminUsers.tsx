@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, getErrorMessage, getErrorStatus } from "../api/client";
+import { queryClient, queryKeys } from "../api/queryClient";
 import type { QueryParams } from "../types";
 import { useToast } from "../context/useToast";
 import { useAuth } from "../context/useAuth";
 import { ROLE_LABELS, labelOf, optionsOf } from "../utils/labels";
+
+/** Cursos mudaram de dono: listas e páginas de curso em cache ficam desatualizadas. */
+const refreshCourses = () =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.anyCourse }),
+  ]);
 
 interface User {
   id: string;
@@ -126,7 +134,7 @@ export default function AdminUsersPage() {
     try {
       await api.delete(`/admin/users/${userId}`);
       showToast("Usuário deletado com sucesso!", "success");
-      await reloadUsers();
+      await Promise.all([reloadUsers(), refreshCourses()]);
     } catch (err) {
       showToast(getErrorMessage(err, "Erro ao deletar usuário"), "error");
     }
@@ -173,7 +181,7 @@ export default function AdminUsersPage() {
       );
       setTransferringUser(null);
       setTransferTarget("");
-      await reloadUsers();
+      await Promise.all([reloadUsers(), refreshCourses()]);
     } catch (err) {
       showToast(getErrorMessage(err, "Erro ao transferir conteúdo"), "error");
     }

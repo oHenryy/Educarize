@@ -1,69 +1,51 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, getErrorMessage } from "../api/client";
-import type { Note } from "../types";
-import { useToast } from "../context/useToast";
+import { useState, type FormEvent } from "react";
+import { getErrorMessage } from "../../api/client";
+import { useLessonNotes, useNoteMutations } from "../../api/lessonQueries";
+import { useToast } from "../../context/useToast";
+import type { Note } from "../../types";
 
 interface LessonNotesProps {
   lessonId: string;
 }
 
+/** Anotações pessoais de quem está estudando a aula (só a própria pessoa as vê). */
 export default function LessonNotes({ lessonId }: LessonNotesProps) {
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
+  const notesQuery = useLessonNotes(lessonId);
+  const { save, remove } = useNoteMutations(lessonId);
   const [showForm, setShowForm] = useState(false);
   const [content, setContent] = useState("");
   const [editingNote, setEditingNote] = useState<Note | null>(null);
-  const { showToast } = useToast();
 
-  const fetchNotes = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<Note[]>(`/notes/lesson/${lessonId}`);
-      setNotes(res.data);
-    } catch (err) {
-      console.error("Erro ao carregar anotações:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [lessonId]);
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingNote(null);
+    setContent("");
+  };
 
-  useEffect(() => {
-    if (lessonId) {
-      fetchNotes();
-    }
-  }, [lessonId, fetchNotes]);
-
-  const handleSubmitNote = async (e: FormEvent) => {
+  const handleSubmitNote = (e: FormEvent) => {
     e.preventDefault();
     if (!content.trim()) {
       showToast("Por favor, digite uma anotação", "error");
       return;
     }
-
-    try {
-      if (editingNote) {
-        await api.put(`/notes/${editingNote.id}`, { content });
-      } else {
-        await api.post("/notes", { lessonId, content });
+    save.mutate(
+      { id: editingNote?.id, content: content.trim() },
+      {
+        onSuccess: closeForm,
+        onError: (err) => showToast(getErrorMessage(err, "Erro ao salvar anotação"), "error"),
       }
-      setContent("");
-      setShowForm(false);
-      setEditingNote(null);
-      fetchNotes();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao salvar anotação"), "error");
-    }
+    );
   };
 
-  const handleDeleteNote = async (noteId: string) => {
+  const handleDeleteNote = (noteId: string) => {
     if (!confirm("Deseja deletar esta anotação?")) return;
-
-    try {
-      await api.delete(`/notes/${noteId}`);
-      fetchNotes();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao deletar anotação"), "error");
-    }
+    remove.mutate(noteId, {
+      onSuccess: () => {
+        if (editingNote?.id === noteId) closeForm();
+      },
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao deletar anotação"), "error"),
+    });
   };
 
   const handleEditNote = (note: Note) => {
@@ -72,13 +54,14 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
     setShowForm(true);
   };
 
-  if (loading) return <div className="loading">Carregando anotações...</div>;
+  if (notesQuery.isPending) return <div className="loading">Carregando anotações...</div>;
+  const notes = notesQuery.data ?? [];
 
   return (
     <div className="lesson-notes">
       <div className="notes-header">
         <h4>Minhas Anotações</h4>
-        <button onClick={() => { setShowForm(!showForm); setEditingNote(null); setContent(""); }} className="btn-secondary-small">
+        <button onClick={() => (showForm ? closeForm() : setShowForm(true))} className="btn-secondary-small">
           {showForm ? "Cancelar" : "+ Nova Anotação"}
         </button>
       </div>
@@ -86,6 +69,7 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
       {showForm && (
         <form onSubmit={handleSubmitNote} className="note-form">
           <textarea
+            name="note"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={4}
@@ -93,10 +77,10 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
             required
           />
           <div className="form-actions">
-            <button type="submit" className="btn-primary-small">
+            <button type="submit" className="btn-primary-small" disabled={save.isPending}>
               {editingNote ? "Atualizar" : "Salvar"}
             </button>
-            <button type="button" onClick={() => { setShowForm(false); setEditingNote(null); setContent(""); }} className="btn-secondary-small">
+            <button type="button" onClick={closeForm} className="btn-secondary-small">
               Cancelar
             </button>
           </div>
@@ -104,7 +88,9 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
       )}
 
       <div className="notes-list">
-        {notes.length === 0 ? (
+        {notesQuery.isError ? (
+          <p className="muted">Não foi possível carregar suas anotações.</p>
+        ) : notes.length === 0 ? (
           <p className="muted">Nenhuma anotação ainda. Adicione uma anotação para não esquecer pontos importantes!</p>
         ) : (
           notes.map((note) => (
@@ -115,7 +101,12 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
                   <button onClick={() => handleEditNote(note)} className="btn-icon-small" title="Editar">
                     ✏️
                   </button>
-                  <button onClick={() => handleDeleteNote(note.id)} className="btn-icon-small" title="Deletar">
+                  <button
+                    onClick={() => handleDeleteNote(note.id)}
+                    className="btn-icon-small"
+                    title="Deletar"
+                    disabled={remove.isPending}
+                  >
                     🗑️
                   </button>
                 </div>
@@ -128,4 +119,3 @@ export default function LessonNotes({ lessonId }: LessonNotesProps) {
     </div>
   );
 }
-

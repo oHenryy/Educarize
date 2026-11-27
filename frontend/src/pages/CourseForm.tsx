@@ -105,7 +105,10 @@ function CourseFormFields({ course, categories }: { course?: CourseDetails; cate
       return (await api.post<{ id: string }>("/courses", { ...values, status: undefined })).data;
     },
     onSuccess: async (saved) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.course(saved.id) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.course(saved.id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
+      ]);
       if (course) {
         showToast("Curso atualizado com sucesso!", "success");
         navigate("/instructor/courses");

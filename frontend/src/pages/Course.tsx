@@ -15,10 +15,11 @@ import {
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../context/useToast";
 import type { CourseProgress, Lesson } from "../types";
-import QuizComponent from "../components/Quiz";
-import CourseReviews from "../components/CourseReviews";
-import CourseTags from "../components/CourseTags";
-import LessonAttachments from "../components/LessonAttachments";
+import QuizComponent from "../components/course/Quiz";
+import CourseReviews from "../components/course/CourseReviews";
+import CourseTags from "../components/course/CourseTags";
+import LessonAttachments from "../components/course/LessonAttachments";
+import LessonNotes from "../components/course/LessonNotes";
 import LessonComments from "../components/course/LessonComments";
 import LessonPlayer from "../components/course/LessonPlayer";
 import CourseProgressPanel from "../components/course/CourseProgressPanel";
@@ -156,7 +157,7 @@ export default function CoursePage() {
                 <p>{currentLesson.description}</p>
               </div>
             )}
-            <LessonAttachments lessonId={currentLesson.id} canEdit={isOwner} />
+            <LessonAttachments key={`attachments-${currentLesson.id}`} lessonId={currentLesson.id} canEdit={isOwner} />
             {isLearner && (
               <div className="lesson-actions">
                 <button
@@ -180,6 +181,7 @@ export default function CoursePage() {
                 />
               </div>
             )}
+            <LessonNotes key={`notes-${currentLesson.id}`} lessonId={currentLesson.id} />
             <LessonComments key={currentLesson.id} lessonId={currentLesson.id} />
           </>
         ) : (

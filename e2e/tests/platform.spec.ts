@@ -253,6 +253,49 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect.poll(() => cover.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   });
 
+  test("aluna faz anotações e avalia o curso; instrutora vê a aluna na lista", async () => {
+    const p = bia.page;
+    await p.goto(`/course/${courseId}`);
+
+    const notes = p.locator(".lesson-notes");
+    await notes.getByRole("button", { name: "+ Nova Anotação" }).click();
+    await notes.locator('textarea[name="note"]').fill("Revisar o módulo 1");
+    await notes.getByRole("button", { name: "Salvar" }).click();
+    await expect(notes.locator(".note-content")).toHaveText("Revisar o módulo 1");
+    await notes.getByTitle("Editar").click();
+    await notes.locator('textarea[name="note"]').fill("Revisar o módulo 1 e o quiz");
+    await notes.getByRole("button", { name: "Atualizar" }).click();
+    await expect(notes.locator(".note-content")).toHaveText("Revisar o módulo 1 e o quiz");
+    await notes.getByTitle("Deletar").click();
+    await expect(notes.locator(".note-item")).toHaveCount(0);
+
+    const reviews = p.locator(".course-reviews");
+    await reviews.getByRole("button", { name: "Avaliar Curso" }).click();
+    await reviews.locator(".review-form .star").nth(3).click();
+    await reviews.locator(".review-form textarea").fill("Muito bom");
+    await reviews.getByRole("button", { name: "Enviar Avaliação" }).click();
+    await expect(reviews.locator(".my-review")).toContainText("Muito bom");
+    await expect(reviews.locator(".rating-text")).toHaveText("4.0 (1 avaliação)");
+
+    // Ao editar, o formulário já vem com a avaliação salva (e o comentário pode ser apagado).
+    await reviews.locator(".my-review").getByRole("button", { name: "Editar" }).click();
+    await expect(reviews.locator(".review-form textarea")).toHaveValue("Muito bom");
+    await expect(reviews.getByRole("button", { name: "Atualizar Avaliação" })).toBeEnabled();
+    await reviews.locator(".review-form textarea").fill("");
+    await reviews.locator(".review-form .star").nth(4).click();
+    await reviews.getByRole("button", { name: "Atualizar Avaliação" }).click();
+    await expect(reviews.locator(".rating-text")).toHaveText("5.0 (1 avaliação)");
+    await expect(reviews.locator(".my-review p")).toHaveCount(0);
+
+    const a = ana.page;
+    await a.goto("/instructor/courses");
+    const card = a.locator(".course-card", { hasText: courseTitle });
+    await expect(card.locator(".status-badge")).toHaveText("Publicado");
+    await card.getByRole("button", { name: "Alunos" }).click();
+    await expect(a.locator(".course-students .muted")).toHaveText(courseTitle);
+    await expect(a.locator(".students-table")).toContainText("Bia Aluna");
+  });
+
   test("qualquer pessoa verifica o certificado pelo código, sem login", async ({ browser }) => {
     const visitor = await newSession(browser, "visitante");
     await visitor.page.goto(`/certificates/verify/${verificationCode}`);

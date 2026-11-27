@@ -1,57 +1,27 @@
-import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { api, getErrorMessage, getErrorStatus } from "../api/client";
-import type { User } from "../types";
-
-type Enrollment = {
-  id: string;
-  enrolledAt: string;
-  user: User;
-};
+import { useNavigate, useParams } from "react-router-dom";
+import { getErrorMessage, getErrorStatus } from "../api/client";
+import { useCourse, useCourseStudents } from "../api/courseQueries";
 
 export default function CourseStudentsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
-  const [courseTitle, setCourseTitle] = useState<string>("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const studentsQuery = useCourseStudents(id);
+  // O título vem do mesmo cache da página do curso.
+  const { data: course } = useCourse(id);
 
-  useEffect(() => {
-    setEnrollments([]);
-    setCourseTitle("");
-    setError(null);
-    setLoading(true);
+  if (studentsQuery.isPending) return <div className="loading">Carregando alunos...</div>;
+  if (studentsQuery.isError) {
+    return (
+      <p className="error">
+        {getErrorStatus(studentsQuery.error) === 403
+          ? "Você não tem permissão para ver os alunos deste curso"
+          : getErrorMessage(studentsQuery.error, "Erro ao carregar alunos")}
+      </p>
+    );
+  }
 
-    if (!id) {
-      setLoading(false);
-      return;
-    }
-
-    async function fetchData() {
-      try {
-        const [studentsRes, courseRes] = await Promise.all([
-          api.get<Enrollment[]>(`/courses/${id}/students`),
-          api.get(`/courses/${id}`),
-        ]);
-
-        setEnrollments(studentsRes.data);
-        setCourseTitle(courseRes.data.title);
-      } catch (err) {
-        if (getErrorStatus(err) === 403) {
-          setError("Você não tem permissão para ver os alunos deste curso");
-        } else {
-          setError(getErrorMessage(err, "Erro ao carregar alunos"));
-        }
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchData();
-  }, [id]);
-
-  if (loading) return <div className="loading">Carregando alunos...</div>;
-  if (error) return <p className="error">{error}</p>;
+  const enrollments = studentsQuery.data;
+  const courseTitle = course?.title ?? "";
 
   return (
     <div className="course-students">

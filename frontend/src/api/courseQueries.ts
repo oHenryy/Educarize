@@ -1,7 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import { queryKeys } from "./queryClient";
-import type { Course, CourseProgress, Lesson, LessonComment, Module, MyEnrollment } from "../types";
+import type {
+  Course,
+  CourseProgress,
+  CourseReview,
+  CoursesPage,
+  CourseTag,
+  Lesson,
+  LessonComment,
+  Module,
+  MyEnrollment,
+  Tag,
+  User,
+} from "../types";
 
 export type CourseModule = Module & { lessons: Lesson[]; quiz?: { id: string } | null };
 export type CourseDetails = Omit<Course, "modules"> & { modules: CourseModule[] };
@@ -115,6 +127,112 @@ export function useCommentMutations(lessonId: string) {
     }),
     remove: useMutation({
       mutationFn: (id: string) => api.delete(`/comments/${id}`),
+      onSuccess: refresh,
+    }),
+  };
+}
+
+// ---------- lista do instrutor e alunos ----------
+
+/** Cursos do instrutor (admin vê todos, inclusive rascunhos), paginados. */
+export function useInstructorCourses(page: number, instructorId: string | undefined, enabled: boolean) {
+  const params = { page, instructorId };
+  return useQuery({
+    queryKey: queryKeys.instructorCourses(params),
+    queryFn: async () => (await api.get<CoursesPage>("/courses", { params: { ...params, limit: 12 } })).data,
+    // Ao trocar de página, a anterior continua na tela até a nova chegar.
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export type CourseStudent = { id: string; enrolledAt: string; user: User };
+
+export function useCourseStudents(courseId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.courseStudents(courseId ?? ""),
+    queryFn: async () => (await api.get<CourseStudent[]>(`/courses/${courseId}/students`)).data,
+    enabled: !!courseId,
+  });
+}
+
+// ---------- avaliações ----------
+
+export type CourseReviewsData = { reviews: CourseReview[]; averageRating: number };
+
+export function useCourseReviews(courseId: string) {
+  return useQuery({
+    queryKey: queryKeys.courseReviews(courseId),
+    queryFn: async () => {
+      const { data } = await api.get<Partial<CourseReviewsData>>(`/reviews/course/${courseId}`);
+      return { reviews: data.reviews ?? [], averageRating: data.averageRating ?? 0 };
+    },
+  });
+}
+
+/** Avaliação do usuário neste curso (ou null). */
+export function useMyCourseReview(courseId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.myReviews,
+    queryFn: async () => (await api.get<CourseReview[]>("/reviews/my")).data,
+    select: (reviews) => reviews.find((review) => review.courseId === courseId) ?? null,
+    enabled,
+  });
+}
+
+export type ReviewInput = { rating: number; comment: string };
+
+export function useReviewMutations(courseId: string) {
+  const queryClient = useQueryClient();
+  // A média aparece também nas listas de cursos.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.courseReviews(courseId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.myReviews }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
+    ]);
+  return {
+    save: useMutation({
+      mutationFn: ({ id, ...input }: ReviewInput & { id?: string }) =>
+        id ? api.put(`/reviews/${id}`, input) : api.post("/reviews", { courseId, ...input }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => api.delete(`/reviews/${id}`), onSuccess: refresh }),
+  };
+}
+
+// ---------- tags ----------
+
+export function useCourseTags(courseId: string) {
+  return useQuery({
+    queryKey: queryKeys.courseTags(courseId),
+    queryFn: async () => (await api.get<CourseTag[]>(`/tags/courses/${courseId}`)).data,
+  });
+}
+
+export function useAllTags(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.allTags,
+    queryFn: async () => (await api.get<Tag[]>("/tags")).data,
+    enabled,
+  });
+}
+
+export function useTagMutations(courseId: string) {
+  const queryClient = useQueryClient();
+  // A contagem de cursos de cada tag também muda.
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.courseTags(courseId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.allTags }),
+    ]);
+  return {
+    add: useMutation({
+      mutationFn: (tagName: string) => api.post(`/tags/courses/${courseId}`, { tagName }),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: (tagId: string) => api.delete(`/tags/courses/${courseId}/${tagId}`),
       onSuccess: refresh,
     }),
   };

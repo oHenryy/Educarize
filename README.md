@@ -160,7 +160,7 @@ Educarize/
 │   ├── src/
 │   │   ├── api/             # Cliente HTTP (Axios), cache (TanStack Query) e consultas/mutações por área
 │   │   ├── components/      # Componentes React reutilizáveis
-│   │   │   ├── course/      # Partes da página do curso (player, comentários, progresso, índice)
+│   │   │   ├── course/      # Partes da página do curso (player, quiz, materiais, anotações, comentários, avaliações)
 │   │   │   ├── content/     # Editor de conteúdo (formulários de módulo, aula, quiz e questão)
 │   │   │   └── forms/       # Peças comuns de formulário
 │   │   ├── pages/           # Páginas da aplicação
@@ -183,8 +183,8 @@ Educarize/
 - **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
   `src/utils/labels.ts`, nunca crus.
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) as páginas e componentes mais simples, como catálogo,
-trilhas, mensagens, administração, materiais da aula, avaliações e tags; a migração pode ser feita aos poucos.
+Ainda seguem o padrão antigo (busca manual com `useEffect`) o catálogo, a busca, os favoritos, as trilhas, as
+mensagens, as notificações, a administração e as telas de conta; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

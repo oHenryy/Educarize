@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, getErrorMessage, getErrorStatus } from "../api/client";
-import type { Quiz, QuizAttempt, QuizQuestion } from "../types";
-import { normalizeQuiz } from "../utils/quiz";
-import { useToast } from "../context/useToast";
+import { useState } from "react";
+import { getErrorMessage } from "../../api/client";
+import { useModuleQuiz } from "../../api/contentQueries";
+import { useQuizAttempts, useSubmitQuizAttempt } from "../../api/lessonQueries";
+import type { Quiz, QuizAttempt, QuizQuestion } from "../../types";
+import { useToast } from "../../context/useToast";
 
 interface QuizProps {
   moduleId: string;
@@ -40,58 +41,35 @@ const formatDate = (dateString: string) =>
   });
 
 export default function QuizComponent({ moduleId, onComplete }: QuizProps) {
-  const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [display, setDisplay] = useState<DisplayQuestion[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
+  const quizQuery = useModuleQuiz(moduleId);
+  const quiz = quizQuery.data;
+  const { data: attempts = [] } = useQuizAttempts(quiz?.id);
+  const submit = useSubmitQuizAttempt(moduleId);
+  // Ordem de exibição sorteada uma vez por tentativa (não muda quando o quiz é buscado de novo).
+  const [display, setDisplay] = useState<DisplayQuestion[] | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempts, setAttempts] = useState<QuizAttempt[]>([]);
   const [showHistory, setShowHistory] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const { showToast } = useToast();
 
-  const loadQuiz = useCallback(async () => {
-    try {
-      const res = await api.get<Quiz>(`/quizzes/module/${moduleId}`);
-      const quizData = normalizeQuiz(res.data);
-      setQuiz(quizData);
-      setDisplay(buildDisplay(quizData));
-      setAnswers({});
-      const history = await api.get<QuizAttempt[]>(`/quizzes/${quizData.id}/attempts`).catch(() => ({ data: [] }));
-      setAttempts(history.data);
-    } catch (err) {
-      setError(getErrorStatus(err) === 404 ? "Nenhum quiz disponível para este módulo" : "Erro ao carregar quiz");
-    } finally {
-      setLoading(false);
-    }
-  }, [moduleId]);
+  if (quiz && display === null) setDisplay(buildDisplay(quiz));
 
-  useEffect(() => {
-    loadQuiz();
-  }, [loadQuiz]);
-
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (!quiz) return;
-
     if (quiz.questions.some((q) => answers[q.id] === undefined)) {
       showToast("Por favor, responda todas as questões antes de enviar.", "error");
       return;
     }
-
-    try {
-      setSubmitting(true);
-      const res = await api.post<QuizAttempt>("/quizzes/attempt", { quizId: quiz.id, answers });
-      setAttempt(res.data);
-      setQuiz({ ...quiz, attemptsUsed: res.data.attemptsUsed, attemptsRemaining: res.data.attemptsRemaining });
-      const history = await api.get<QuizAttempt[]>(`/quizzes/${quiz.id}/attempts`);
-      setAttempts(history.data);
-      onComplete?.(res.data);
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao enviar quiz"), "error");
-    } finally {
-      setSubmitting(false);
-    }
+    submit.mutate(
+      { quizId: quiz.id, answers },
+      {
+        onSuccess: (result) => {
+          setAttempt(result);
+          onComplete?.(result);
+        },
+        onError: (err) => showToast(getErrorMessage(err, "Erro ao enviar quiz"), "error"),
+      }
+    );
   };
 
   const handleRetry = () => {
@@ -101,9 +79,10 @@ export default function QuizComponent({ moduleId, onComplete }: QuizProps) {
     setDisplay(buildDisplay(quiz));
   };
 
-  if (loading) return <div className="loading">Carregando quiz...</div>;
-  if (error) return <div className="error">{error}</div>;
-  if (!quiz) return null;
+  if (quizQuery.isPending) return <div className="loading">Carregando quiz...</div>;
+  if (quizQuery.isError) return <div className="error">Erro ao carregar quiz</div>;
+  if (!quiz) return <div className="error">Nenhum quiz disponível para este módulo</div>;
+  if (!display) return null;
 
   const attemptsRemaining = quiz.attemptsRemaining ?? null;
   const exhausted = attemptsRemaining === 0;
@@ -236,9 +215,9 @@ export default function QuizComponent({ moduleId, onComplete }: QuizProps) {
             <button
               onClick={handleSubmit}
               className="btn-primary"
-              disabled={submitting || quiz.questions.some((q) => answers[q.id] === undefined)}
+              disabled={submit.isPending || quiz.questions.some((q) => answers[q.id] === undefined)}
             >
-              {submitting ? "Enviando..." : "Enviar Respostas"}
+              {submit.isPending ? "Enviando..." : "Enviar Respostas"}
             </button>
           </div>
         </>

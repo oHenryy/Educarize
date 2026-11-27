@@ -19,8 +19,20 @@ export const queryClient = new QueryClient({
 
 /** Chaves do cache num só lugar: quem altera dados invalida exatamente o que mudou. */
 export const queryKeys = {
+  /** Prefixo de todas as listas de cursos (invalidado quando um curso é criado, editado ou excluído). */
+  courseLists: ["courses", "list"] as const,
+  instructorCourses: (params: { page: number; instructorId?: string }) => ["courses", "list", "instructor", params] as const,
+  /** Prefixo dos dados de todos os cursos abertos (detalhes, módulos, alunos, avaliações e tags). */
+  anyCourse: ["course"] as const,
   course: (courseId: string) => ["course", courseId] as const,
   courseModules: (courseId: string) => ["course", courseId, "modules"] as const,
+  courseStudents: (courseId: string) => ["course", courseId, "students"] as const,
+  courseReviews: (courseId: string) => ["course", courseId, "reviews"] as const,
+  courseTags: (courseId: string) => ["course", courseId, "tags"] as const,
+  allTags: ["tags"] as const,
+  myReviews: ["reviews", "my"] as const,
+  lessonNotes: (lessonId: string) => ["notes", lessonId] as const,
+  quizAttempts: (quizId: string) => ["quiz", quizId, "attempts"] as const,
   courseProgress: (courseId: string) => ["progress", "course", courseId] as const,
   lessonResume: (lessonId: string) => ["progress", "lesson", lessonId] as const,
   myEnrollments: ["enrollments", "my"] as const,

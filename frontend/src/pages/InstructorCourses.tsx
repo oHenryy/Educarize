@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { useState } from "react";
+import { Link, Navigate, useNavigate } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useInstructorCourses } from "../api/courseQueries";
 import { useAuth } from "../context/useAuth";
-import type { Course, CoursesPage } from "../types";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
@@ -11,41 +11,17 @@ import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 export default function InstructorCoursesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [courses, setCourses] = useState<Course[]>([]);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
+  // Admin vê todos os cursos; instrutor vê apenas os seus (inclusive rascunhos).
+  const coursesQuery = useInstructorCourses(page, user?.role === "ADMIN" ? undefined : user?.id, canManage);
 
-  useEffect(() => {
-    setCourses([]);
-    setError(null);
-    setLoading(true);
+  if (!canManage) return <Navigate to="/catalog" replace />;
+  if (coursesQuery.isPending) return <div className="loading">Carregando cursos...</div>;
+  if (coursesQuery.isError) return <p className="error">{getErrorMessage(coursesQuery.error, "Erro ao carregar cursos")}</p>;
 
-    if (user?.role !== "INSTRUCTOR" && user?.role !== "ADMIN") {
-      navigate("/catalog");
-      return;
-    }
-
-    async function fetchCourses() {
-      try {
-        // Admin vê todos os cursos; instrutor vê apenas os seus (inclusive rascunhos).
-        const { data } = await api.get<CoursesPage>("/courses", {
-          params: { page, limit: 12, ...(user?.role === "ADMIN" ? {} : { instructorId: user?.id }) },
-        });
-        setCourses(data.courses);
-        setTotalPages(data.pagination.totalPages);
-      } catch (err) {
-        setError(getErrorMessage(err, "Erro ao carregar cursos"));
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchCourses();
-  }, [user, navigate, page]);
-
-  if (loading) return <div className="loading">Carregando cursos...</div>;
-  if (error) return <p className="error">{error}</p>;
+  const { courses, pagination } = coursesQuery.data;
+  const totalPages = pagination.totalPages;
 
   return (
     <div className="instructor-courses">
