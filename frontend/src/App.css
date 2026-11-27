@@ -2025,12 +2025,6 @@
   margin-bottom: 24px;
 }
 
-.courses-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 20px;
-}
-
 /* Star Rating */
 .star-rating {
   display: flex;
@@ -2885,6 +2879,8 @@
   border-radius: 6px;
   cursor: pointer;
   font-size: 13px;
+  color: inherit;
+  text-decoration: none;
   transition: all 0.2s;
 }
 

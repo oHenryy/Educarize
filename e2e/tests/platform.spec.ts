@@ -297,6 +297,32 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(a.locator(".students-table")).toContainText("Bia Aluna");
   });
 
+  test("aluna encontra o curso no catálogo e na busca avançada e o favorita", async () => {
+    const p = bia.page;
+    await p.goto("/catalog");
+    await p.getByLabel("Buscar cursos").fill(courseTitle);
+    const card = p.locator(".course-card", { hasText: courseTitle });
+    await expect(card).toHaveCount(1);
+    await expect(card.locator(".badge-enrolled")).toHaveText("Matriculado");
+    await card.getByRole("button", { name: "Adicionar curso aos favoritos" }).click();
+    await expect(card.getByRole("button", { name: "Remover curso dos favoritos" })).toBeVisible();
+
+    await p.getByRole("link", { name: "Favoritos" }).click();
+    const favorite = p.locator(".course-card", { hasText: courseTitle });
+    await expect(favorite.getByRole("link", { name: "Ver Curso" })).toBeVisible();
+    await favorite.getByRole("button", { name: "Remover" }).click();
+    await expect(p.getByText("Você ainda não tem cursos favoritados.")).toBeVisible();
+
+    // O total vem da API (não só da página atual) e a nota média aparece no card.
+    await p.getByRole("link", { name: "Busca" }).click();
+    await p.getByLabel("Termo de busca").fill(courseTitle);
+    await p.getByLabel("Avaliação Mínima").selectOption("4");
+    await p.getByRole("button", { name: "Buscar" }).click();
+    await expect(p.locator(".search-results-header h2")).toHaveText("Resultados da Busca (1)");
+    const result = p.locator(".course-card", { hasText: courseTitle });
+    await expect(result.locator(".rating-text-small")).toHaveText("5.0 (1 avaliação)");
+  });
+
   test("qualquer pessoa verifica o certificado pelo código, sem login", async ({ browser }) => {
     const visitor = await newSession(browser, "visitante");
     await visitor.page.goto(`/certificates/verify/${verificationCode}`);

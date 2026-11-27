@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { courseFields, courseStatus } from "@shared/content";
 import { api, getErrorMessage } from "../api/client";
+import { useCategories } from "../api/catalogQueries";
 import { useCourse, type CourseDetails } from "../api/courseQueries";
 import { queryKeys } from "../api/queryClient";
 import FilePicker from "../components/FilePicker";
@@ -27,11 +28,7 @@ export default function CourseFormPage() {
   const isEdit = !!id;
   const canEditCourses = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
 
-  const categories = useQuery({
-    queryKey: ["categories"],
-    queryFn: async () => (await api.get<CourseCategory[]>("/categories")).data,
-    enabled: canEditCourses,
-  });
+  const categories = useCategories();
   const courseQuery = useCourse(isEdit && canEditCourses ? id : undefined);
   const course = courseQuery.data;
 

@@ -1,5 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { getErrorStatus } from "./client";
+import type { AdvancedSearchParams, CatalogParams } from "./catalogQueries";
 
 /** Cache de dados da API (TanStack Query), compartilhado pelo app inteiro. */
 export const queryClient = new QueryClient({
@@ -33,6 +34,11 @@ export const queryKeys = {
   myReviews: ["reviews", "my"] as const,
   /** Cursos publicados que podem entrar numa trilha (busca do formulário). */
   publishedCourses: (search: string) => ["courses", "list", "published", search] as const,
+  catalogCourses: (params: CatalogParams) => ["courses", "list", "catalog", params] as const,
+  advancedSearch: (params: AdvancedSearchParams) => ["courses", "list", "search", params] as const,
+  searchSuggestions: (query: string) => ["search", "suggestions", query] as const,
+  popularTags: ["tags", "popular"] as const,
+  categories: ["categories"] as const,
 
   /** Prefixo de todas as listas de trilhas. */
   pathLists: ["paths", "list"] as const,
@@ -48,7 +54,10 @@ export const queryKeys = {
   lessonResume: (lessonId: string) => ["progress", "lesson", lessonId] as const,
   myEnrollments: ["enrollments", "my"] as const,
   myCertificates: ["certificates", "my"] as const,
-  favorite: (courseId: string) => ["favorites", courseId] as const,
+  /** Prefixo de tudo sobre favoritos (lista e "este curso é favorito?"). */
+  favorites: ["favorites"] as const,
+  myFavorites: ["favorites", "list"] as const,
+  favorite: (courseId: string) => ["favorites", "check", courseId] as const,
   lessonComments: (lessonId: string) => ["comments", lessonId] as const,
   lessonAttachments: (lessonId: string) => ["attachments", lessonId] as const,
   moduleQuiz: (moduleId: string) => ["quiz", "module", moduleId] as const,

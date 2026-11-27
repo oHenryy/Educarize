@@ -7,6 +7,7 @@ import type {
   CourseReview,
   CoursesPage,
   CourseTag,
+  Favorite,
   Lesson,
   LessonComment,
   Module,
@@ -77,24 +78,35 @@ export function useIsFavorite(courseId: string | undefined, enabled: boolean) {
   });
 }
 
-export function useToggleFavorite(courseId: string) {
+/** Favorita ou desfavorita um curso (`isFavorite` é o estado atual). */
+export function useToggleFavorite() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (isFavorite: boolean) => {
+    mutationFn: async ({ courseId, isFavorite }: { courseId: string; isFavorite: boolean }) => {
       if (isFavorite) await api.delete(`/favorites/${courseId}`);
       else await api.post("/favorites", { courseId });
-      return !isFavorite;
     },
-    onSuccess: (nowFavorite) => queryClient.setQueryData(queryKeys.favorite(courseId), nowFavorite),
+    onSuccess: (_res, { courseId, isFavorite }) => {
+      queryClient.setQueryData(queryKeys.favorite(courseId), !isFavorite);
+      return queryClient.invalidateQueries({ queryKey: queryKeys.myFavorites });
+    },
   });
 }
 
-export function useEnroll(courseId: string) {
+export function useMyFavorites(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.myFavorites,
+    queryFn: async () => (await api.get<Favorite[]>("/favorites")).data,
+    enabled,
+  });
+}
+
+export function useEnroll() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => api.post("/enrollments", { courseId }),
+    mutationFn: (courseId: string) => api.post("/enrollments", { courseId }),
     // Antes da matrícula a API não envia os links dos vídeos: o curso é buscado de novo.
-    onSuccess: () =>
+    onSuccess: (_res, courseId) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.course(courseId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.myEnrollments }),

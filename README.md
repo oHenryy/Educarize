@@ -183,8 +183,11 @@ Educarize/
 - **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
   `src/utils/labels.ts`, nunca crus.
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) o catálogo, a busca, os favoritos, as mensagens, as
-notificações, a administração e as telas de conta; a migração pode ser feita aos poucos.
+- **Cards de curso:** catálogo, busca e favoritos usam o mesmo `components/course/CourseCard.tsx`; as ações de
+  cada tela entram como filhos do card.
+
+Ainda seguem o padrão antigo (busca manual com `useEffect`) as mensagens, as notificações, a administração e as
+telas de conta; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

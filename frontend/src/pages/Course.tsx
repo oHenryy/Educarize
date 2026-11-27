@@ -62,8 +62,8 @@ export default function CoursePage() {
 
   const { data: progress } = useCourseProgress(id, isLearner);
   const { data: isFavorite = false } = useIsFavorite(id, !!user && isEnrolled);
-  const toggleFavorite = useToggleFavorite(id ?? "");
-  const enroll = useEnroll(id ?? "");
+  const toggleFavorite = useToggleFavorite();
+  const enroll = useEnroll();
   const refreshCompletion = useRefreshCompletion(id);
 
   const currentLesson = findLesson(course, selectedLessonId);
@@ -87,13 +87,13 @@ export default function CoursePage() {
   }, [refreshCompletion, showToast]);
 
   const handleEnroll = () =>
-    enroll.mutate(undefined, {
+    enroll.mutate(id ?? "", {
       onSuccess: () => showToast("Matriculado com sucesso!", "success"),
       onError: (err) => showToast(getErrorMessage(err, "Erro ao se matricular"), "error"),
     });
 
   const handleToggleFavorite = () =>
-    toggleFavorite.mutate(isFavorite, {
+    toggleFavorite.mutate({ courseId: id ?? "", isFavorite }, {
       onError: (err) => showToast(getErrorMessage(err, "Erro ao favoritar curso"), "error"),
     });
 
