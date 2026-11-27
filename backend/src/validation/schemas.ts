@@ -1,42 +1,28 @@
 import { z } from "zod";
 import { PREFERENCE_CATEGORIES, type PreferenceCategory } from "../services/notificationService";
+import {
+  courseFields,
+  courseStatus,
+  difficulty,
+  id,
+  intRange,
+  lessonFields,
+  moduleFields,
+  optionalText,
+  optionalUrl,
+  order,
+  questionFields,
+  quizFields,
+  text,
+} from "./shared/content";
 
 // ---------- blocos reutilizáveis ----------
-const id = z.string({ required_error: "ID é obrigatório" }).trim().min(1, "ID é obrigatório").max(64, "ID inválido");
-const text = (label: string, max: number, gender: "m" | "f" = "m") =>
-  z.string({
-    required_error: `${label} é ${gender === "f" ? "obrigatória" : "obrigatório"}`,
-    invalid_type_error: `${label} deve ser texto`,
-  })
-    .trim()
-    .min(1, `${label} é ${gender === "f" ? "obrigatória" : "obrigatório"}`)
-    .max(max, `${label} deve ter no máximo ${max} caracteres`);
-const optionalText = (label: string, max: number) =>
-  z.string({ invalid_type_error: `${label} deve ser texto` })
-    .max(max, `${label} deve ter no máximo ${max} caracteres`)
-    .nullish();
-/** URL opcional: aceita vazio (para limpar o campo); a checagem de protocolo fica no service. */
-const optionalUrl = (label: string) =>
-  z.string({ invalid_type_error: `${label} deve ser texto` })
-    .trim()
-    .max(2048, `${label} deve ter no máximo 2048 caracteres`)
-    .nullish();
-const intRange = (label: string, min: number, max: number) =>
-  z.number({ invalid_type_error: `${label} deve ser um número` })
-    .int(`${label} deve ser um número inteiro`)
-    .min(min, `${label} deve ser no mínimo ${min}`)
-    .max(max, `${label} deve ser no máximo ${max}`);
+// Os blocos e os campos de conteúdo do curso ficam em ./shared/content, também usados pelos formulários do frontend.
 const password = (label: string) =>
   z.string({ required_error: `${label} é obrigatória` })
     .min(6, `${label} deve ter pelo menos 6 caracteres`)
     .max(128, `${label} deve ter no máximo 128 caracteres`);
 
-const difficulty = z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"], {
-  errorMap: () => ({ message: "Dificuldade inválida. Use: BEGINNER, INTERMEDIATE ou ADVANCED" }),
-});
-const courseStatus = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED", "SUSPENDED"], {
-  errorMap: () => ({ message: "Status inválido. Use: DRAFT, PUBLISHED, ARCHIVED ou SUSPENDED" }),
-});
 const pathStatus = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"], {
   errorMap: () => ({ message: "Status inválido. Use: DRAFT, PUBLISHED ou ARCHIVED" }),
 });
@@ -106,24 +92,11 @@ export const categoryBody = z.object({
   description: optionalText("Descrição", 500),
 });
 
-export const createCourseBody = z.object({
-  title: text("Título", 200),
-  description: optionalText("Descrição", 5000),
-  coverImageUrl: optionalUrl("URL da capa"),
-  durationHours: intRange("Carga horária", 0, 10000).optional(),
-  difficulty: difficulty.optional(),
-  categoryId: z.string().max(64).nullish(),
-  requireQuizzesForCertificate: z.boolean().optional(),
-});
+export const createCourseBody = z.object(courseFields);
 
 export const updateCourseBody = createCourseBody.partial().extend({ status: courseStatus.optional() });
 
-export const createModuleBody = z.object({
-  title: text("Título", 200),
-  description: optionalText("Descrição", 2000),
-  order: intRange("Ordem", 0, 10000).optional(),
-  courseId: id,
-});
+export const createModuleBody = z.object({ ...moduleFields, order, courseId: id });
 
 export const updateModuleBody = createModuleBody.omit({ courseId: true }).partial();
 
@@ -145,14 +118,7 @@ export const notificationPreferencesBody = z.object({
 export const reorderModulesBody = z.object({ courseId: id, moduleIds: idList("moduleIds") });
 export const reorderLessonsBody = z.object({ moduleId: id, lessonIds: idList("lessonIds") });
 
-export const createLessonBody = z.object({
-  title: text("Título", 200),
-  description: optionalText("Descrição", 5000),
-  videoUrl: optionalUrl("Link do vídeo"),
-  durationMinutes: intRange("Duração", 0, 100000).optional(),
-  order: intRange("Ordem", 0, 10000).optional(),
-  moduleId: id,
-});
+export const createLessonBody = z.object({ ...lessonFields, order, moduleId: id });
 
 export const updateLessonBody = createLessonBody.omit({ moduleId: true }).partial();
 
@@ -184,28 +150,9 @@ export const uploadFileBody = z.object({
 });
 
 // ---------- quizzes ----------
-export const createQuizBody = z.object({
-  moduleId: id,
-  title: text("Título", 200),
-  description: optionalText("Descrição", 2000),
-  passingScore: intRange("Nota mínima", 0, 100).optional(),
-  maxAttempts: intRange("Limite de tentativas", 1, 100).nullish(),
-  shuffleQuestions: z.boolean().optional(),
-  shuffleOptions: z.boolean().optional(),
-});
+export const createQuizBody = z.object({ moduleId: id, ...quizFields });
 
 export const updateQuizBody = createQuizBody.omit({ moduleId: true }).partial();
-
-const questionFields = {
-  question: text("Pergunta", 1000, "f"),
-  options: z
-    .array(text("Opção", 500, "f"), { invalid_type_error: "options deve ser um array" })
-    .min(2, "options deve ser um array com pelo menos 2 opções")
-    .max(10, "No máximo 10 opções"),
-  correctAnswer: z.number({ required_error: "correctAnswer é obrigatório" }).int("Resposta correta inválida"),
-  explanation: optionalText("Explicação", 2000),
-  order: intRange("Ordem", 0, 10000).optional(),
-};
 
 export const createQuestionBody = z.object({ quizId: id, ...questionFields });
 export const updateQuestionBody = z.object(questionFields).partial();
