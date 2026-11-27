@@ -22,9 +22,10 @@ Plataforma LMS modular com foco em simplicidade para alunos, instrutores e admin
 **Frontend:**
 - React + TypeScript + Vite
 - React Router DOM
-- Axios (requisições HTTP)
+- Axios (requisições HTTP) + TanStack Query (cache e atualização dos dados da API)
+- React Hook Form + zod (formulários validados com as mesmas regras da API)
+- dnd-kit (reordenação por arrastar e soltar)
 - Socket.io-client (mensagens em tempo real)
-- Chart.js (dashboards)
 
 **OBS.:** Ele não está estéticamente perfeito, pois foi feito apenas com o objetivo de testar as funcionalidades.
 
@@ -143,6 +144,9 @@ Educarize/
 │   │   ├── routes/          # Definição de rotas
 │   │   ├── middleware/      # Middlewares (autenticação, CSRF, rate limit)
 │   │   ├── validation/      # Schemas zod e middleware de validação
+│   │   │   └── shared/      # Regras usadas também pelos formulários do frontend (só dependem do zod)
+│   │   ├── storage/         # Arquivos em disco ou storage S3 (Silo)
+│   │   ├── jobs/            # Tarefas periódicas (limpeza de arquivos sem uso)
 │   │   ├── utils/           # Utilitários (erros HTTP, e-mail, cookies, acesso a cursos)
 │   │   ├── socket/          # Handlers do Socket.io
 │   │   ├── docs/            # Documentação Swagger
@@ -154,17 +158,33 @@ Educarize/
 │   └── certificates/        # Certificados PDF gerados
 ├── frontend/
 │   ├── src/
-│   │   ├── api/             # Cliente HTTP (Axios)
+│   │   ├── api/             # Cliente HTTP (Axios), cache (TanStack Query) e consultas/mutações por área
 │   │   ├── components/      # Componentes React reutilizáveis
+│   │   │   ├── course/      # Partes da página do curso (player, comentários, progresso, índice)
+│   │   │   ├── content/     # Editor de conteúdo (formulários de módulo, aula, quiz e questão)
+│   │   │   └── forms/       # Peças comuns de formulário
 │   │   ├── pages/           # Páginas da aplicação
-│   │   ├── context/         # Context API (Auth, Toast)
-│   │   ├── utils/           # Utilitários
+│   │   ├── context/         # Context API (Auth, Toast, Socket)
+│   │   ├── utils/           # Utilitários (rótulos em português, datas, vídeo, quiz)
 │   │   └── types.ts         # Definições TypeScript
 │   └── public/              # Arquivos estáticos
 ├── e2e/                     # Testes de ponta a ponta (Playwright)
 ├── .github/workflows/       # CI (GitHub Actions)
 └── README.md
 ```
+
+### Convenções do Frontend
+
+- **Dados da API:** sempre por TanStack Query (`src/api/*Queries.ts`), com as chaves em `src/api/queryClient.ts`.
+  Quem altera dados invalida as chaves afetadas, em vez de recarregar listas manualmente. O cache é limpo quando
+  o usuário muda (login, logout ou sessão expirada).
+- **Validação:** os campos de curso, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
+  importados no frontend como `@shared/content`. Uma regra nova vale para a API e para o formulário ao mesmo tempo.
+- **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
+  `src/utils/labels.ts`, nunca crus.
+
+Ainda seguem o padrão antigo (busca manual com `useEffect`) as páginas e componentes mais simples, como catálogo,
+trilhas, mensagens, administração, materiais da aula, avaliações e tags; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

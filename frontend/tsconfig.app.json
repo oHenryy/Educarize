@@ -22,7 +22,13 @@
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true,
-    "noUncheckedSideEffectImports": true
+    "noUncheckedSideEffectImports": true,
+
+    /* Regras de validação compartilhadas com o backend (o zod sempre vem deste projeto) */
+    "paths": {
+      "@shared/*": ["../backend/src/validation/shared/*"],
+      "zod": ["./node_modules/zod"]
+    }
   },
   "include": ["src"]
 }

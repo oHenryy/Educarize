@@ -3093,6 +3093,18 @@
   color: #6b7280;
 }
 
+/* Mensagens de validação dos formulários (react-hook-form + zod) */
+.field-error {
+  display: block;
+  margin-top: 4px;
+  color: #b91c1c;
+  font-size: 0.85em;
+}
+
+.form-group [aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
 /* Envio de arquivos (FilePicker) */
 .visually-hidden {
   position: absolute;

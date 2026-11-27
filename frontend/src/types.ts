@@ -43,6 +43,7 @@ export interface Course {
   durationHours?: number;
   difficulty?: string;
   status?: string;
+  categoryId?: string | null;
   category?: CourseCategory | null;
   requireQuizzesForCertificate?: boolean;
   instructor?: Pick<User, "id" | "name" | "avatarUrl">;

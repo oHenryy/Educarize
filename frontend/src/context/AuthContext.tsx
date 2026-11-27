@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, SESSION_EXPIRED_EVENT } from "../api/client";
+import { queryClient } from "../api/queryClient";
 import type { User } from "../types";
 import { AuthContext } from "./auth-context";
 
@@ -25,8 +26,12 @@ function readCachedUser(): User | null {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(readCachedUser);
   const [loading, setLoading] = useState(true);
+  const userIdRef = useRef(user?.id);
 
   const updateUser = useCallback((nextUser: User | null) => {
+    // Outro usuário (ou nenhum): os dados em cache pertenciam à sessão anterior.
+    if (userIdRef.current !== nextUser?.id) queryClient.clear();
+    userIdRef.current = nextUser?.id;
     setUser(nextUser);
     if (nextUser) localStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
     else localStorage.removeItem(STORAGE_KEY);

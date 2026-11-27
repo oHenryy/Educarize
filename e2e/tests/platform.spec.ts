@@ -100,6 +100,9 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await p.goto(`/instructor/courses/${courseId}/content`);
 
     await p.getByRole("button", { name: "+ Novo Módulo" }).click();
+    // Validação no navegador com as mesmas regras (e mensagens) da API.
+    await p.locator(".form-card").getByRole("button", { name: "Criar" }).click();
+    await expect(p.locator(".form-card .field-error")).toHaveText("Título é obrigatório");
     await p.locator('.form-card input[name="title"]').fill("Módulo 1");
     await p.locator(".form-card").getByRole("button", { name: "Criar" }).click();
     await expect(p.locator(".module-card").getByText("Módulo 1")).toBeVisible();

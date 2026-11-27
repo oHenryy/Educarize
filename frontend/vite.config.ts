@@ -1,5 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
+
+// Regras de validação compartilhadas com o backend (veja backend/src/validation/shared).
+const sharedDir = fileURLToPath(new URL('../backend/src/validation/shared', import.meta.url))
 
 export default defineConfig({
   plugins: [react()],
@@ -9,7 +13,13 @@ export default defineConfig({
   resolve: {
     alias: {
       buffer: 'buffer',
+      '@shared': sharedDir,
     },
+    // O arquivo compartilhado importa "zod": usa sempre a cópia do frontend, mesmo sem o backend instalado.
+    dedupe: ['zod'],
+  },
+  server: {
+    fs: { allow: ['.', sharedDir] },
   },
   optimizeDeps: {
     include: ['socket.io-client'],
