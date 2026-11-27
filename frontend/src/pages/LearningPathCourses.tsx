@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useLearningPath, usePathCourseMutations, usePublishedCourses } from "../api/pathQueries";
 import { useAuth } from "../context/useAuth";
-import type { LearningPath, LearningPathCourse, Course, CoursesPage } from "../types";
+import type { LearningPathCourse } from "../types";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
 import { useToast } from "../context/useToast";
 import SortableList from "../components/SortableList";
@@ -11,113 +12,63 @@ export default function LearningPathCoursesPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [learningPath, setLearningPath] = useState<LearningPath | null>(null);
-  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { showToast } = useToast();
+  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
+  const pathQuery = useLearningPath(id, canManage);
+  const { add, remove, reorder } = usePathCourseMutations(id ?? "");
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [courseOrder, setCourseOrder] = useState("");
   const [isRequired, setIsRequired] = useState(true);
   const [courseSearch, setCourseSearch] = useState("");
   const debouncedCourseSearch = useDebouncedValue(courseSearch);
-  const { showToast } = useToast();
+  // Uma trilha pode combinar cursos publicados de qualquer instrutor; só busca com o formulário aberto.
+  const { data: availableCourses = [] } = usePublishedCourses(debouncedCourseSearch, showAddForm);
 
-  const fetchLearningPath = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<LearningPath>(`/learning-paths/${id}`);
-      setLearningPath(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar trilha"));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  // Uma trilha pode combinar cursos publicados de qualquer instrutor (busca no servidor, até 50 resultados).
-  const fetchAvailableCourses = useCallback(async () => {
-    try {
-      const res = await api.get<CoursesPage>("/courses", {
-        params: { status: "PUBLISHED", limit: 50, search: debouncedCourseSearch || undefined },
-      });
-      setAvailableCourses(res.data.courses);
-    } catch (err) {
-      console.error("Erro ao carregar cursos:", err);
-    }
-  }, [debouncedCourseSearch]);
-
-  useEffect(() => {
-    if (user?.role !== "INSTRUCTOR" && user?.role !== "ADMIN") {
-      navigate("/catalog");
-      return;
-    }
-    if (id) {
-      fetchLearningPath();
-    }
-  }, [id, user, fetchLearningPath, navigate]);
-
-  // Cursos disponíveis: só carregados com o formulário aberto, conforme a busca.
-  useEffect(() => {
-    if (showAddForm) fetchAvailableCourses();
-  }, [showAddForm, fetchAvailableCourses]);
-
-  const handleAddCourse = async (e: React.FormEvent) => {
+  const handleAddCourse = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCourseId) {
       showToast("Selecione um curso", "error");
       return;
     }
-
-    try {
-      await api.post(`/learning-paths/${id}/courses`, {
-        courseId: selectedCourseId,
-        order: courseOrder ? parseInt(courseOrder) : undefined,
-        isRequired,
-      });
-      setShowAddForm(false);
-      setSelectedCourseId("");
-      setCourseOrder("");
-      setIsRequired(true);
-      fetchLearningPath();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao adicionar curso"), "error");
-    }
+    add.mutate(
+      { courseId: selectedCourseId, order: courseOrder ? parseInt(courseOrder) : undefined, isRequired },
+      {
+        onSuccess: () => {
+          setShowAddForm(false);
+          setSelectedCourseId("");
+          setCourseOrder("");
+          setIsRequired(true);
+        },
+        onError: (err) => showToast(getErrorMessage(err, "Erro ao adicionar curso"), "error"),
+      }
+    );
   };
 
-  const handleRemoveCourse = async (courseId: string) => {
+  const handleRemoveCourse = (courseId: string) => {
     if (!confirm("Tem certeza que deseja remover este curso da trilha?")) return;
-
-    try {
-      await api.delete(`/learning-paths/${id}/courses/${courseId}`);
-      fetchLearningPath();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao remover curso"), "error");
-    }
+    remove.mutate(courseId, {
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao remover curso"), "error"),
+    });
   };
 
-  // Reordenação otimista: a lista muda na hora e volta ao estado anterior se a API recusar.
-  const handleReorder = async (reordered: LearningPathCourse[]) => {
-    if (!learningPath) return;
-    const previous = learningPath;
-    setLearningPath({ ...learningPath, courses: reordered.map((pc, index) => ({ ...pc, order: index })) });
-    try {
-      // Reordenação atômica no backend (uma única requisição/transação).
-      await api.put(`/learning-paths/${id}/courses/reorder`, { courseIds: reordered.map((pc) => pc.courseId) });
-    } catch (err) {
-      setLearningPath(previous);
-      showToast(getErrorMessage(err, "Erro ao reordenar curso"), "error");
-    }
-  };
+  // Reordenação atômica no backend (uma única requisição/transação), otimista na tela.
+  const handleReorder = (reordered: LearningPathCourse[]) =>
+    reorder.mutate(reordered, {
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao reordenar curso"), "error"),
+    });
 
-  if (loading) {
+  if (!canManage) return <Navigate to="/catalog" replace />;
+
+  if (pathQuery.isPending) {
     return <div className="loading">Carregando...</div>;
   }
 
-  if (error || !learningPath) {
-    return <div className="error">{error || "Trilha não encontrada"}</div>;
+  if (pathQuery.isError || !pathQuery.data) {
+    return <div className="error">{getErrorMessage(pathQuery.error, "Trilha não encontrada")}</div>;
   }
 
+  const learningPath = pathQuery.data;
   const enrolledCourseIds = learningPath.courses?.map((pc) => pc.courseId) || [];
   const coursesToAdd = availableCourses.filter((c) => !enrolledCourseIds.includes(c.id));
   const ownCourses = coursesToAdd.filter((c) => c.instructor?.id === learningPath.instructorId);
@@ -210,7 +161,7 @@ export default function LearningPathCoursesPage() {
                 </label>
               </div>
 
-              <button type="submit" className="btn-primary">
+              <button type="submit" className="btn-primary" disabled={add.isPending}>
                 Adicionar
               </button>
             </div>
@@ -236,15 +187,14 @@ export default function LearningPathCoursesPage() {
                       {pathCourse.isRequired && (
                         <span className="required-badge">Obrigatório</span>
                       )}
-                      {pathCourse.course.durationHours && (
-                        <span>{pathCourse.course.durationHours}h</span>
-                      )}
+                      {!!pathCourse.course.durationHours && <span>{pathCourse.course.durationHours}h</span>}
                     </div>
                   </div>
                   <div className="course-actions">
                     <button
                       onClick={() => handleRemoveCourse(pathCourse.courseId)}
                       className="btn-danger"
+                      disabled={remove.isPending}
                     >
                       Remover
                     </button>

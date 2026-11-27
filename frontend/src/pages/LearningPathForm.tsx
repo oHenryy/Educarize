@@ -1,96 +1,30 @@
-import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { learningPathFields } from "@shared/content";
+import { getErrorMessage } from "../api/client";
+import { useLearningPath, useSavePath } from "../api/pathQueries";
+import FieldError from "../components/forms/FieldError";
 import { useAuth } from "../context/useAuth";
 import type { LearningPath } from "../types";
-import { useToast } from "../context/useToast";
-import { DIFFICULTY_LABELS, STATUS_LABELS } from "../utils/labels";
+import { DIFFICULTY_LABELS, STATUS_LABELS, optionsOf } from "../utils/labels";
+import { optionalNumber } from "../utils/quizForm";
+
+const schema = z.object(learningPathFields);
+type FormInput = z.input<typeof schema>;
+type FormOutput = z.output<typeof schema>;
 
 export default function LearningPathFormPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { showToast } = useToast();
-
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    coverImageUrl: "",
-    difficulty: "",
-    estimatedHours: "",
-    status: "DRAFT",
-  });
-
   const isEditing = !!id;
+  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
+  const pathQuery = useLearningPath(id, isEditing && canManage);
 
-  const fetchLearningPath = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<LearningPath>(`/learning-paths/${id}`);
-      const path = res.data;
-      setFormData({
-        title: path.title,
-        description: path.description || "",
-        coverImageUrl: path.coverImageUrl || "",
-        difficulty: path.difficulty || "",
-        estimatedHours: path.estimatedHours?.toString() || "",
-        status: path.status,
-      });
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar trilha"));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    if (user?.role !== "INSTRUCTOR" && user?.role !== "ADMIN") {
-      navigate("/catalog");
-      return;
-    }
-
-    if (isEditing && id) {
-      fetchLearningPath();
-    }
-  }, [id, user, fetchLearningPath, isEditing, navigate]);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.title.trim()) {
-      showToast("Título é obrigatório", "error");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const data = {
-        title: formData.title,
-        description: formData.description || undefined,
-        coverImageUrl: formData.coverImageUrl || undefined,
-        difficulty: formData.difficulty || undefined,
-        estimatedHours: formData.estimatedHours ? parseInt(formData.estimatedHours) : undefined,
-        status: formData.status,
-      };
-
-      if (isEditing && id) {
-        await api.put(`/learning-paths/${id}`, data);
-      } else {
-        await api.post("/learning-paths", data);
-      }
-
-      navigate("/instructor/learning-paths");
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao salvar trilha"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (loading && isEditing) {
-    return <div className="loading">Carregando trilha...</div>;
-  }
+  if (!canManage) return <Navigate to="/catalog" replace />;
 
   return (
     <div className="learning-path-form-page">
@@ -106,92 +40,129 @@ export default function LearningPathFormPage() {
         </button>
       </header>
 
-      {error && <div className="error">{error}</div>}
-
-      <form onSubmit={handleSubmit} className="form">
-        <div className="form-group">
-          <label>Título *</label>
-          <input
-            type="text"
-            value={formData.title}
-            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-            required
-            placeholder="Ex: Desenvolvimento Web Completo"
-          />
-        </div>
-
-        <div className="form-group">
-          <label>Descrição</label>
-          <textarea
-            value={formData.description}
-            onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-            rows={4}
-            placeholder="Descreva o objetivo e conteúdo desta trilha..."
-          />
-        </div>
-
-        <div className="form-row">
-          <div className="form-group">
-            <label>URL da Imagem de Capa</label>
-            <input
-              type="url"
-              value={formData.coverImageUrl}
-              onChange={(e) => setFormData({ ...formData, coverImageUrl: e.target.value })}
-              placeholder="https://exemplo.com/imagem.jpg"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Dificuldade</label>
-            <select
-              value={formData.difficulty}
-              onChange={(e) => setFormData({ ...formData, difficulty: e.target.value })}
-            >
-              <option value="">Selecione...</option>
-              <option value="BEGINNER">{DIFFICULTY_LABELS.BEGINNER}</option>
-              <option value="INTERMEDIATE">{DIFFICULTY_LABELS.INTERMEDIATE}</option>
-              <option value="ADVANCED">{DIFFICULTY_LABELS.ADVANCED}</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label>Horas Estimadas</label>
-            <input
-              type="number"
-              value={formData.estimatedHours}
-              onChange={(e) => setFormData({ ...formData, estimatedHours: e.target.value })}
-              min="0"
-              placeholder="Ex: 40"
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Status</label>
-            <select
-              value={formData.status}
-              onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-            >
-              <option value="DRAFT">{STATUS_LABELS.DRAFT}</option>
-              <option value="PUBLISHED">{STATUS_LABELS.PUBLISHED}</option>
-              <option value="ARCHIVED">{STATUS_LABELS.ARCHIVED}</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" className="btn-primary" disabled={loading}>
-            {loading ? "Salvando..." : isEditing ? "Atualizar" : "Criar Trilha"}
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/instructor/learning-paths")}
-            className="btn-secondary"
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
+      {/* Na edição o formulário só aparece com a trilha carregada (os campos começam com os dados salvos). */}
+      {isEditing && pathQuery.isPending ? (
+        <div className="loading">Carregando trilha...</div>
+      ) : isEditing && pathQuery.isError ? (
+        <div className="error">{getErrorMessage(pathQuery.error, "Erro ao carregar trilha")}</div>
+      ) : (
+        <PathFormFields key={pathQuery.data?.id ?? "new"} path={isEditing ? pathQuery.data : undefined} />
+      )}
     </div>
   );
 }
 
+function PathFormFields({ path }: { path?: LearningPath }) {
+  const navigate = useNavigate();
+  const save = useSavePath();
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      title: path?.title ?? "",
+      description: path?.description ?? "",
+      coverImageUrl: path?.coverImageUrl ?? "",
+      difficulty: (path?.difficulty as FormInput["difficulty"]) ?? null,
+      estimatedHours: path?.estimatedHours ?? null,
+      status: (path?.status as FormInput["status"]) ?? "DRAFT",
+    },
+  });
+
+  const onSubmit = (values: FormOutput) => {
+    setSubmitError(null);
+    save.mutate(
+      { ...values, id: path?.id },
+      {
+        onSuccess: () => navigate("/instructor/learning-paths"),
+        onError: (err) => setSubmitError(getErrorMessage(err, "Erro ao salvar trilha")),
+      }
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="form" noValidate>
+      {submitError && <div className="error">{submitError}</div>}
+
+      <div className="form-group">
+        <label htmlFor="title">Título *</label>
+        <input
+          id="title"
+          type="text"
+          {...register("title")}
+          aria-invalid={!!errors.title}
+          placeholder="Ex: Desenvolvimento Web Completo"
+        />
+        <FieldError error={errors.title} />
+      </div>
+
+      <div className="form-group">
+        <label htmlFor="description">Descrição</label>
+        <textarea
+          id="description"
+          {...register("description")}
+          rows={4}
+          placeholder="Descreva o objetivo e conteúdo desta trilha..."
+        />
+        <FieldError error={errors.description} />
+      </div>
+
+      <div className="form-row">
+        <div className="form-group">
+          <label htmlFor="coverImageUrl">URL da Imagem de Capa</label>
+          <input id="coverImageUrl" type="url" {...register("coverImageUrl")} placeholder="https://exemplo.com/imagem.jpg" />
+          <FieldError error={errors.coverImageUrl} />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="difficulty">Dificuldade</label>
+          {/* "Selecione..." envia null: a trilha fica sem dificuldade. */}
+          <select id="difficulty" {...register("difficulty", { setValueAs: (value) => value || null })}>
+            <option value="">Selecione...</option>
+            {optionsOf(DIFFICULTY_LABELS).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <FieldError error={errors.difficulty} />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="estimatedHours">Horas Estimadas</label>
+          <input
+            id="estimatedHours"
+            type="number"
+            min="0"
+            {...register("estimatedHours", { setValueAs: optionalNumber(null) })}
+            aria-invalid={!!errors.estimatedHours}
+            placeholder="Ex: 40"
+          />
+          <FieldError error={errors.estimatedHours} />
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="status">Status</label>
+          <select id="status" {...register("status")}>
+            <option value="DRAFT">{STATUS_LABELS.DRAFT}</option>
+            <option value="PUBLISHED">{STATUS_LABELS.PUBLISHED}</option>
+            <option value="ARCHIVED">{STATUS_LABELS.ARCHIVED}</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="form-actions">
+        <button type="submit" className="btn-primary" disabled={save.isPending}>
+          {save.isPending ? "Salvando..." : path ? "Atualizar" : "Criar Trilha"}
+        </button>
+        <button type="button" onClick={() => navigate("/instructor/learning-paths")} className="btn-secondary">
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

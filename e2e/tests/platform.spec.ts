@@ -11,6 +11,7 @@ let caio: Session;  // outro instrutor
 let admin: Session;
 let courseId: string;
 let verificationCode: string;
+let pathId: string;
 
 test.describe.serial("Educarize de ponta a ponta", () => {
   test.beforeAll(async ({ browser }) => {
@@ -402,6 +403,9 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await apiAs(caio, "PUT", `/courses/${own.data.id}`, { status: "PUBLISHED" });
 
     await p.goto("/instructor/learning-paths/new");
+    // Validação no navegador com as mesmas regras (e mensagens) da API.
+    await p.click('button[type="submit"]');
+    await expect(p.locator(".field-error")).toHaveText("Título é obrigatório");
     await p.fill('input[placeholder="Ex: Desenvolvimento Web Completo"]', `Trilha ${uid}`);
     await p.click('button[type="submit"]');
     await p.waitForURL("**/instructor/learning-paths");
@@ -435,13 +439,41 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(announcer).toHaveText(`"${courseTitle}" já está na última posição.`);
     await expect(p.locator(".course-item h4").first()).toHaveText(`Curso do Caio ${uid}`);
     await p.setViewportSize({ width: 1280, height: 720 });
-    const pathId = p.url().split("/learning-paths/")[1].split("/")[0];
+    pathId = p.url().split("/learning-paths/")[1].split("/")[0];
     await expect
       .poll(async () => {
         const lp = await apiAs<{ courses: { course: { title: string } }[] }>(caio, "GET", `/learning-paths/${pathId}`);
         return lp.data.courses[0].course.title;
       })
       .toBe(`Curso do Caio ${uid}`);
+  });
+
+  test("trilha publicada: aluna se matricula e a encontra em Minhas Trilhas", async () => {
+    const p = caio.page;
+    await p.goto("/instructor/learning-paths");
+    await p.locator(".learning-path-item", { hasText: `Trilha ${uid}` }).getByRole("link", { name: "Editar" }).click();
+    // O formulário de edição começa com os dados salvos.
+    await expect(p.locator("#title")).toHaveValue(`Trilha ${uid}`);
+    await p.locator("#estimatedHours").fill("12");
+    await p.locator("#status").selectOption("PUBLISHED");
+    await p.getByRole("button", { name: "Atualizar" }).click();
+    await p.waitForURL("**/instructor/learning-paths");
+    const item = p.locator(".learning-path-item", { hasText: `Trilha ${uid}` });
+    await expect(item.locator(".status-badge")).toHaveText("Publicado");
+    await expect(item).toContainText("12h");
+
+    const b = bia.page;
+    await b.goto(`/learning-paths/${pathId}`);
+    await b.getByRole("button", { name: "Matricular-se na Trilha" }).click();
+    await expect(b.locator(".progress-section")).toBeVisible();
+    await expect(b.getByRole("button", { name: "Matricular-se na Trilha" })).toHaveCount(0);
+    await expect(b.locator(".path-header-meta")).toContainText("1 aluno");
+
+    await b.goto("/learning-paths");
+    await b.getByRole("button", { name: "Minhas Trilhas" }).click();
+    await b.locator(".learning-path-card", { hasText: `Trilha ${uid}` }).click();
+    await b.waitForURL(`**/learning-paths/${pathId}`);
+    await expect(b.locator(".path-header-content h1")).toHaveText(`Trilha ${uid}`);
   });
 
   test("mensagens chegam em tempo real", async () => {

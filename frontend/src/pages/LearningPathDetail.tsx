@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { useNavigate, useParams, Link } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useEnrollInPath, useLearningPath, usePathProgress } from "../api/pathQueries";
 import { useAuth } from "../context/useAuth";
-import type { LearningPath, LearningPathCourse, LearningPathProgress } from "../types";
+import type { LearningPathCourse } from "../types";
 import { useToast } from "../context/useToast";
 import { DIFFICULTY_LABELS, labelOf } from "../utils/labels";
 
@@ -11,69 +11,30 @@ export default function LearningPathDetailPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [learningPath, setLearningPath] = useState<LearningPath | null>(null);
-  const [progress, setProgress] = useState<LearningPathProgress | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [isEnrolled, setIsEnrolled] = useState(false);
-  const [enrolling, setEnrolling] = useState(false);
+  const pathQuery = useLearningPath(id);
+  const { data: progress } = usePathProgress(id, !!user);
+  const enroll = useEnrollInPath(id ?? "");
+  const isEnrolled = !!progress;
 
-  const fetchLearningPath = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<LearningPath>(`/learning-paths/${id}`);
-      setLearningPath(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar trilha"));
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  const checkEnrollment = useCallback(async () => {
-    try {
-      const res = await api.get<LearningPathProgress>(`/learning-paths/${id}/progress`);
-      setProgress(res.data);
-      setIsEnrolled(true);
-    } catch {
-      setIsEnrolled(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    if (id) {
-      fetchLearningPath();
-      if (user) {
-        checkEnrollment();
-      }
-    }
-  }, [id, user, fetchLearningPath, checkEnrollment]);
-
-  const handleEnroll = async () => {
+  const handleEnroll = () => {
     if (!user) {
       navigate("/login");
       return;
     }
-
-    try {
-      setEnrolling(true);
-      await api.post(`/learning-paths/${id}/enroll`);
-      setIsEnrolled(true);
-      await checkEnrollment();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao se matricular na trilha"), "error");
-    } finally {
-      setEnrolling(false);
-    }
+    enroll.mutate(undefined, {
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao se matricular na trilha"), "error"),
+    });
   };
 
-  if (loading) {
+  if (pathQuery.isPending) {
     return <div className="loading">Carregando trilha...</div>;
   }
 
-  if (error || !learningPath) {
-    return <div className="error">{error || "Trilha não encontrada"}</div>;
+  if (pathQuery.isError || !pathQuery.data) {
+    return <div className="error">{getErrorMessage(pathQuery.error, "Trilha não encontrada")}</div>;
   }
+
+  const learningPath = pathQuery.data;
 
   return (
     <div className="learning-path-detail">
@@ -90,9 +51,7 @@ export default function LearningPathDetailPage() {
             {learningPath.difficulty && (
               <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, learningPath.difficulty)}</span>
             )}
-            {learningPath.estimatedHours && (
-              <span>⏱️ {learningPath.estimatedHours}h estimadas</span>
-            )}
+            {!!learningPath.estimatedHours && <span>⏱️ {learningPath.estimatedHours}h estimadas</span>}
             {learningPath._count && (
               <span>👥 {learningPath._count.enrollments} {learningPath._count.enrollments === 1 ? "aluno" : "alunos"}</span>
             )}
@@ -103,13 +62,13 @@ export default function LearningPathDetailPage() {
           {!isEnrolled && learningPath.status === "PUBLISHED" && (
             <button
               onClick={handleEnroll}
-              disabled={enrolling}
+              disabled={enroll.isPending}
               className="btn-primary"
             >
-              {enrolling ? "Matriculando..." : "Matricular-se na Trilha"}
+              {enroll.isPending ? "Matriculando..." : "Matricular-se na Trilha"}
             </button>
           )}
-          {isEnrolled && progress && (
+          {progress && (
             <div className="progress-section">
               <div className="progress-header">
                 <h3>Seu Progresso</h3>
@@ -149,9 +108,7 @@ export default function LearningPathDetailPage() {
                     />
                   )}
                   <div className="course-meta">
-                    {pathCourse.course.durationHours && (
-                      <span>{pathCourse.course.durationHours}h</span>
-                    )}
+                    {!!pathCourse.course.durationHours && <span>{pathCourse.course.durationHours}h</span>}
                     {pathCourse.course.difficulty && (
                       <span>{labelOf(DIFFICULTY_LABELS, pathCourse.course.difficulty)}</span>
                     )}

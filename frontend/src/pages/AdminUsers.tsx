@@ -6,12 +6,13 @@ import { useToast } from "../context/useToast";
 import { useAuth } from "../context/useAuth";
 import { ROLE_LABELS, labelOf, optionsOf } from "../utils/labels";
 
-/** Cursos mudaram de dono: listas e páginas de curso em cache ficam desatualizadas. */
+/** Cursos e trilhas mudaram de dono: listas e páginas em cache ficam desatualizadas. */
 const refreshCourses = () =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.anyCourse }),
-  ]);
+  Promise.all(
+    [queryKeys.courseLists, queryKeys.anyCourse, queryKeys.pathLists, queryKeys.anyPath].map((queryKey) =>
+      queryClient.invalidateQueries({ queryKey })
+    )
+  );
 
 interface User {
   id: string;

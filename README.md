@@ -178,13 +178,13 @@ Educarize/
 - **Dados da API:** sempre por TanStack Query (`src/api/*Queries.ts`), com as chaves em `src/api/queryClient.ts`.
   Quem altera dados invalida as chaves afetadas, em vez de recarregar listas manualmente. O cache é limpo quando
   o usuário muda (login, logout ou sessão expirada).
-- **Validação:** os campos de curso, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
+- **Validação:** os campos de curso, trilha, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
   importados no frontend como `@shared/content`. Uma regra nova vale para a API e para o formulário ao mesmo tempo.
 - **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
   `src/utils/labels.ts`, nunca crus.
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) o catálogo, a busca, os favoritos, as trilhas, as
-mensagens, as notificações, a administração e as telas de conta; a migração pode ser feita aos poucos.
+Ainda seguem o padrão antigo (busca manual com `useEffect`) o catálogo, a busca, os favoritos, as mensagens, as
+notificações, a administração e as telas de conta; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

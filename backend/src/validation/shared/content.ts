@@ -46,6 +46,10 @@ export const courseStatus = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED", "SUSPENDED
   errorMap: () => ({ message: "Status inválido. Use: DRAFT, PUBLISHED, ARCHIVED ou SUSPENDED" }),
 });
 
+export const pathStatus = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"], {
+  errorMap: () => ({ message: "Status inválido. Use: DRAFT, PUBLISHED ou ARCHIVED" }),
+});
+
 // ---------- curso ----------
 export const courseFields = {
   title: text("Título", 200),
@@ -55,6 +59,16 @@ export const courseFields = {
   difficulty: difficulty.optional(),
   categoryId: z.string().max(64).nullish(),
   requireQuizzesForCertificate: z.boolean().optional(),
+};
+
+// ---------- trilha de aprendizado ----------
+export const learningPathFields = {
+  title: text("Título", 200),
+  description: optionalText("Descrição", 5000),
+  coverImageUrl: optionalUrl("URL da capa"),
+  difficulty: difficulty.nullish(),
+  estimatedHours: intRange("Horas estimadas", 0, 100000).nullish(),
+  status: pathStatus.optional(),
 };
 
 // ---------- conteúdo do curso ----------

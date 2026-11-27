@@ -1,59 +1,35 @@
-import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { Link, Navigate } from "react-router-dom";
+import { getErrorMessage } from "../api/client";
+import { useDeletePath, useInstructorPaths } from "../api/pathQueries";
 import { useAuth } from "../context/useAuth";
-import type { LearningPath } from "../types";
 import { useToast } from "../context/useToast";
 import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 
 export default function InstructorLearningPathsPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const [learningPaths, setLearningPaths] = useState<LearningPath[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const { showToast } = useToast();
+  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
+  const pathsQuery = useInstructorPaths(canManage ? user?.id : undefined);
+  const deletePath = useDeletePath();
 
-  const fetchLearningPaths = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get<LearningPath[]>("/learning-paths", {
-        params: { instructorId: user?.id },
-      });
-      setLearningPaths(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar trilhas"));
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (user?.role !== "INSTRUCTOR" && user?.role !== "ADMIN") {
-      navigate("/catalog");
-      return;
-    }
-    fetchLearningPaths();
-  }, [user, fetchLearningPaths, navigate]);
-
-  const handleDelete = async (id: string, title: string) => {
+  const handleDelete = (id: string, title: string) => {
     if (!confirm(`Tem certeza que deseja deletar a trilha "${title}"?`)) return;
-
-    try {
-      await api.delete(`/learning-paths/${id}`);
-      fetchLearningPaths();
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao deletar trilha"), "error");
-    }
+    deletePath.mutate(id, {
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao deletar trilha"), "error"),
+    });
   };
 
-  if (loading) {
+  if (!canManage) return <Navigate to="/catalog" replace />;
+
+  if (pathsQuery.isPending) {
     return <div className="loading">Carregando trilhas...</div>;
   }
 
-  if (error) {
-    return <div className="error">{error}</div>;
+  if (pathsQuery.isError) {
+    return <div className="error">{getErrorMessage(pathsQuery.error, "Erro ao carregar trilhas")}</div>;
   }
+
+  const learningPaths = pathsQuery.data;
 
   return (
     <div className="instructor-learning-paths">
@@ -96,7 +72,7 @@ export default function InstructorLearningPathsPage() {
                     {path.difficulty && (
                       <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, path.difficulty)}</span>
                     )}
-                    {path.estimatedHours && <span>{path.estimatedHours}h</span>}
+                    {!!path.estimatedHours && <span>{path.estimatedHours}h</span>}
                     {path.courses && (
                       <span>{path.courses.length} {path.courses.length === 1 ? "curso" : "cursos"}</span>
                     )}
@@ -128,6 +104,7 @@ export default function InstructorLearningPathsPage() {
                 <button
                   onClick={() => handleDelete(path.id, path.title)}
                   className="btn-danger"
+                  disabled={deletePath.isPending}
                 >
                   Deletar
                 </button>

@@ -3,9 +3,9 @@ import { PREFERENCE_CATEGORIES, type PreferenceCategory } from "../services/noti
 import {
   courseFields,
   courseStatus,
-  difficulty,
   id,
   intRange,
+  learningPathFields,
   lessonFields,
   moduleFields,
   optionalText,
@@ -22,10 +22,6 @@ const password = (label: string) =>
   z.string({ required_error: `${label} é obrigatória` })
     .min(6, `${label} deve ter pelo menos 6 caracteres`)
     .max(128, `${label} deve ter no máximo 128 caracteres`);
-
-const pathStatus = z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"], {
-  errorMap: () => ({ message: "Status inválido. Use: DRAFT, PUBLISHED ou ARCHIVED" }),
-});
 
 // ---------- params / query ----------
 export const idParam = z.object({ id }).passthrough();
@@ -197,14 +193,7 @@ export const tagBody = z.object({ name: text("Nome da tag", 50) });
 export const courseTagBody = z.object({ tagName: text("Nome da tag", 50) });
 
 // ---------- trilhas ----------
-export const createLearningPathBody = z.object({
-  title: text("Título", 200),
-  description: optionalText("Descrição", 5000),
-  coverImageUrl: optionalUrl("URL da capa"),
-  difficulty: difficulty.nullish(),
-  estimatedHours: intRange("Horas estimadas", 0, 100000).nullish(),
-  status: pathStatus.optional(),
-});
+export const createLearningPathBody = z.object(learningPathFields);
 export const updateLearningPathBody = createLearningPathBody.partial();
 
 export const addPathCourseBody = z.object({

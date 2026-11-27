@@ -1,43 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
+import { getErrorMessage } from "../api/client";
+import { useLearningPaths } from "../api/pathQueries";
 import { useAuth } from "../context/useAuth";
-import type { LearningPath } from "../types";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
 import { DIFFICULTY_LABELS, labelOf } from "../utils/labels";
 
 export default function LearningPathsPage() {
   const { user } = useAuth();
-  const [learningPaths, setLearningPaths] = useState<LearningPath[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "my">("all");
+  const pathsQuery = useLearningPaths(user ? filter : "all");
 
-  const fetchLearningPaths = useCallback(async () => {
-    try {
-      setLoading(true);
-      const endpoint = filter === "my" ? "/learning-paths/my" : "/learning-paths";
-      const res = await api.get<LearningPath[]>(endpoint);
-      setLearningPaths(res.data);
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao carregar trilhas"));
-    } finally {
-      setLoading(false);
-    }
-  }, [filter]);
-
-  useEffect(() => {
-    fetchLearningPaths();
-  }, [filter, fetchLearningPaths]);
-
-  if (loading) {
+  if (pathsQuery.isPending) {
     return <div className="loading">Carregando trilhas...</div>;
   }
 
-  if (error) {
-    return <div className="error">{error}</div>;
+  if (pathsQuery.isError) {
+    return <div className="error">{getErrorMessage(pathsQuery.error, "Erro ao carregar trilhas")}</div>;
   }
+
+  const learningPaths = pathsQuery.data;
 
   return (
     <div className="learning-paths-page">
@@ -65,7 +48,9 @@ export default function LearningPathsPage() {
       />
 
       {learningPaths.length === 0 ? (
-        <EmptyState title="Nenhuma trilha de aprendizado disponível" />
+        <EmptyState
+          title={filter === "my" ? "Você ainda não está em nenhuma trilha" : "Nenhuma trilha de aprendizado disponível"}
+        />
       ) : (
         <div className="learning-paths-grid">
           {learningPaths.map((path) => (
@@ -83,9 +68,7 @@ export default function LearningPathsPage() {
                     {path.difficulty && (
                       <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, path.difficulty)}</span>
                     )}
-                    {path.estimatedHours && (
-                      <span>{path.estimatedHours}h estimadas</span>
-                    )}
+                    {!!path.estimatedHours && <span>{path.estimatedHours}h estimadas</span>}
                     {path._count && (
                       <span>{path._count.enrollments} {path._count.enrollments === 1 ? "aluno" : "alunos"}</span>
                     )}

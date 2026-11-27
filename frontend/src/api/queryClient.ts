@@ -31,6 +31,17 @@ export const queryKeys = {
   courseTags: (courseId: string) => ["course", courseId, "tags"] as const,
   allTags: ["tags"] as const,
   myReviews: ["reviews", "my"] as const,
+  /** Cursos publicados que podem entrar numa trilha (busca do formulário). */
+  publishedCourses: (search: string) => ["courses", "list", "published", search] as const,
+
+  /** Prefixo de todas as listas de trilhas. */
+  pathLists: ["paths", "list"] as const,
+  paths: (filter: { scope: "all" | "my" } | { instructorId: string }) => ["paths", "list", filter] as const,
+  /** Prefixo dos dados de todas as trilhas abertas (detalhes e progresso). */
+  anyPath: ["path"] as const,
+  path: (pathId: string) => ["path", pathId] as const,
+  pathProgress: (pathId: string) => ["path", pathId, "progress"] as const,
+
   lessonNotes: (lessonId: string) => ["notes", lessonId] as const,
   quizAttempts: (quizId: string) => ["quiz", quizId, "attempts"] as const,
   courseProgress: (courseId: string) => ["progress", "course", courseId] as const,
