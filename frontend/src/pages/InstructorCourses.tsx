@@ -6,6 +6,7 @@ import type { Course, CoursesPage } from "../types";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
+import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 
 export default function InstructorCoursesPage() {
   const { user } = useAuth();
@@ -82,9 +83,9 @@ export default function InstructorCoursesPage() {
                   <p className="muted">{course.description}</p>
                   <div className="course-meta">
                     <span className={`status-badge status-${course.status?.toLowerCase()}`}>
-                      {course.status}
+                      {labelOf(STATUS_LABELS, course.status)}
                     </span>
-                    <span>{course.difficulty}</span>
+                    <span>{labelOf(DIFFICULTY_LABELS, course.difficulty)}</span>
                     <span>{course.durationHours}h</span>
                   </div>
                 </div>

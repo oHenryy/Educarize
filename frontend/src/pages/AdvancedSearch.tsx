@@ -4,6 +4,7 @@ import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import type { CourseCategory, QueryParams, SearchCourse, SearchSuggestions, Tag } from "../types";
 import StarRating from "../components/StarRating";
+import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 
 export default function AdvancedSearchPage() {
   const { user } = useAuth();
@@ -200,9 +201,9 @@ export default function AdvancedSearchPage() {
               onChange={(e) => setFilters({ ...filters, difficulty: e.target.value })}
             >
               <option value="">Todas</option>
-              <option value="BEGINNER">Iniciante</option>
-              <option value="INTERMEDIATE">Intermediário</option>
-              <option value="ADVANCED">Avançado</option>
+              <option value="BEGINNER">{DIFFICULTY_LABELS.BEGINNER}</option>
+              <option value="INTERMEDIATE">{DIFFICULTY_LABELS.INTERMEDIATE}</option>
+              <option value="ADVANCED">{DIFFICULTY_LABELS.ADVANCED}</option>
             </select>
           </div>
 
@@ -227,10 +228,10 @@ export default function AdvancedSearchPage() {
                 value={filters.status}
                 onChange={(e) => setFilters({ ...filters, status: e.target.value })}
               >
-                <option value="PUBLISHED">Publicado</option>
-                <option value="DRAFT">Rascunho</option>
-                <option value="ARCHIVED">Arquivado</option>
-                <option value="SUSPENDED">Suspenso</option>
+                <option value="PUBLISHED">{STATUS_LABELS.PUBLISHED}</option>
+                <option value="DRAFT">{STATUS_LABELS.DRAFT}</option>
+                <option value="ARCHIVED">{STATUS_LABELS.ARCHIVED}</option>
+                <option value="SUSPENDED">{STATUS_LABELS.SUSPENDED}</option>
               </select>
             </div>
           )}
@@ -297,7 +298,7 @@ export default function AdvancedSearchPage() {
                     <h3>{course.title}</h3>
                     <p className="muted">{course.description}</p>
                     <div className="course-meta">
-                      <span>{course.difficulty ?? "BEGINNER"}</span>
+                      <span>{labelOf(DIFFICULTY_LABELS, course.difficulty ?? "BEGINNER")}</span>
                       <span>{course.durationHours ?? 0}h</span>
                       {course.category && <span>{course.category.name}</span>}
                     </div>

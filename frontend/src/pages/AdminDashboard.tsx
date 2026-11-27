@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, getErrorMessage, getErrorStatus } from "../api/client";
+import { STATUS_LABELS, labelOf, ROLE_LABELS, DIFFICULTY_LABELS } from "../utils/labels";
 
 interface DashboardStats {
   totals: {
@@ -240,7 +241,7 @@ export default function AdminDashboardPage() {
           <div className="role-stats">
             {stats.usersByRole.map((item) => (
               <div key={item.role} className="role-item">
-                <span className="role-name">{item.role}</span>
+                <span className="role-name">{labelOf(ROLE_LABELS, item.role)}</span>
                 <span className="role-count">{item.count}</span>
               </div>
             ))}
@@ -252,7 +253,7 @@ export default function AdminDashboardPage() {
           <div className="status-stats">
             {stats.coursesByStatus.map((item) => (
               <div key={item.status} className="status-item">
-                <span className="status-name">{item.status}</span>
+                <span className="status-name">{labelOf(STATUS_LABELS, item.status)}</span>
                 <span className="status-count">{item.count}</span>
               </div>
             ))}
@@ -264,7 +265,7 @@ export default function AdminDashboardPage() {
           <div className="status-stats">
             {stats.coursesByDifficulty.map((item) => (
               <div key={item.difficulty} className="status-item">
-                <span className="status-name">{item.difficulty}</span>
+                <span className="status-name">{labelOf(DIFFICULTY_LABELS, item.difficulty)}</span>
                 <span className="status-count">{item.count}</span>
               </div>
             ))}
@@ -319,7 +320,7 @@ export default function AdminDashboardPage() {
                   <small>{user.email}</small>
                 </div>
                 <div className="recent-item-meta">
-                  <span className={`badge role-${user.role.toLowerCase()}`}>{user.role}</span>
+                  <span className={`badge role-${user.role.toLowerCase()}`}>{labelOf(ROLE_LABELS, user.role)}</span>
                   <small>{formatDateShort(user.createdAt)}</small>
                 </div>
               </div>
@@ -338,7 +339,7 @@ export default function AdminDashboardPage() {
                 </div>
                 <div className="recent-item-meta">
                   <span className={`badge status-${course.status.toLowerCase()}`}>
-                    {course.status}
+                    {labelOf(STATUS_LABELS, course.status)}
                   </span>
                   <small>{formatDateShort(course.createdAt)}</small>
                 </div>

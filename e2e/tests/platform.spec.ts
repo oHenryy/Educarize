@@ -31,6 +31,8 @@ test.describe.serial("Educarize de ponta a ponta", () => {
 
     await register(ana, "Ana Instrutora", `ana${uid}@e2e.test`, "INSTRUCTOR");
     await expect(ana.page.getByRole("link", { name: "Meus Cursos" })).toBeVisible();
+    // O papel aparece em português, nunca o valor da API ("INSTRUCTOR").
+    await expect(ana.page.locator(".user-info small")).toHaveText("Instrutor");
     await register(bia, "Bia Aluna", `bia${uid}@e2e.test`, "STUDENT");
     await expect(bia.page.getByRole("link", { name: "Meus Cursos" })).toHaveCount(0);
     await register(caio, "Caio Instrutor", `caio${uid}@e2e.test`, "INSTRUCTOR");
@@ -444,7 +446,7 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     const anaRow = p.locator("tr", { hasText: `ana${uid}@e2e.test` });
     await expect(anaRow.getByRole("button", { name: "Deletar" })).toBeDisabled();
     await anaRow.getByRole("button", { name: "Transferir Conteúdo" }).click();
-    await anaRow.locator("select").selectOption({ label: "Caio Instrutor (INSTRUCTOR)" });
+    await anaRow.locator("select").selectOption({ label: "Caio Instrutor (Instrutor)" });
     await anaRow.getByRole("button", { name: "Transferir" }).click();
     await expect(p.getByText(/\d+ curso\(s\) e 0 trilha\(s\) transferidos\./)).toBeVisible();
 

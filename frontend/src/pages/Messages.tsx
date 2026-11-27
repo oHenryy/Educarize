@@ -5,6 +5,7 @@ import { useToast } from "../context/useToast";
 import { useAuth } from "../context/useAuth";
 import { useSocket, useSocketEvent } from "../context/useSocket";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
+import { ROLE_LABELS, labelOf } from "../utils/labels";
 
 export default function MessagesPage() {
   const { user } = useAuth();
@@ -215,7 +216,7 @@ export default function MessagesPage() {
                     </div>
                     <div className="user-info">
                       <strong>{u.name}</strong>
-                      <small>{u.email || u.role}</small>
+                      <small>{u.email || labelOf(ROLE_LABELS, u.role)}</small>
                     </div>
                   </button>
                 ))}

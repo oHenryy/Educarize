@@ -34,6 +34,7 @@ import ResetPasswordPage from "./pages/ResetPassword";
 import VerifyEmailPage from "./pages/VerifyEmail";
 import VerifyCertificatePage from "./pages/VerifyCertificate";
 import Notifications from "./components/Notifications";
+import { ROLE_LABELS, labelOf } from "./utils/labels";
 
 function ProtectedRoute({ children }: { children: ReactElement }) {
   const { user, loading } = useAuth();
@@ -182,7 +183,7 @@ function Layout({ children }: { children: ReactNode }) {
               <span className="avatar">{initials}</span>
               <div className="user-info">
                 <strong>{user?.name}</strong>
-                <small>{user?.role}</small>
+                <small>{labelOf(ROLE_LABELS, user?.role)}</small>
               </div>
               <button className="ghost" onClick={handleLogout}>
                 Sair

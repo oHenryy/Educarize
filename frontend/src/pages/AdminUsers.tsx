@@ -3,6 +3,7 @@ import { api, getErrorMessage, getErrorStatus } from "../api/client";
 import type { QueryParams } from "../types";
 import { useToast } from "../context/useToast";
 import { useAuth } from "../context/useAuth";
+import { ROLE_LABELS, labelOf, optionsOf } from "../utils/labels";
 
 interface User {
   id: string;
@@ -258,12 +259,14 @@ export default function AdminUsersPage() {
                         value={newRole || user.role}
                         onChange={(e) => setNewRole(e.target.value)}
                       >
-                        <option value="STUDENT">STUDENT</option>
-                        <option value="INSTRUCTOR">INSTRUCTOR</option>
-                        <option value="ADMIN">ADMIN</option>
+                        {optionsOf(ROLE_LABELS).map(({ value, label }) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
                       </select>
                     ) : (
-                      <span className={`badge role-${user.role.toLowerCase()}`}>{user.role}</span>
+                      <span className={`badge role-${user.role.toLowerCase()}`}>{labelOf(ROLE_LABELS, user.role)}</span>
                     )}
                   </td>
                   <td>{user._count.coursesCreated}</td>
@@ -326,7 +329,7 @@ export default function AdminUsersPage() {
                             <option value="">Transferir para...</option>
                             {transferCandidates.map((candidate) => (
                               <option key={candidate.id} value={candidate.id}>
-                                {candidate.name} ({candidate.role})
+                                {candidate.name} ({labelOf(ROLE_LABELS, candidate.role)})
                               </option>
                             ))}
                           </select>

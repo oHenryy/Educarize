@@ -4,6 +4,7 @@ import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import type { LearningPath, LearningPathCourse, LearningPathProgress } from "../types";
 import { useToast } from "../context/useToast";
+import { DIFFICULTY_LABELS, labelOf } from "../utils/labels";
 
 export default function LearningPathDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -87,7 +88,7 @@ export default function LearningPathDetailPage() {
           {learningPath.description && <p className="path-description">{learningPath.description}</p>}
           <div className="path-header-meta">
             {learningPath.difficulty && (
-              <span className="difficulty-badge">{learningPath.difficulty}</span>
+              <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, learningPath.difficulty)}</span>
             )}
             {learningPath.estimatedHours && (
               <span>⏱️ {learningPath.estimatedHours}h estimadas</span>
@@ -152,7 +153,7 @@ export default function LearningPathDetailPage() {
                       <span>{pathCourse.course.durationHours}h</span>
                     )}
                     {pathCourse.course.difficulty && (
-                      <span>{pathCourse.course.difficulty}</span>
+                      <span>{labelOf(DIFFICULTY_LABELS, pathCourse.course.difficulty)}</span>
                     )}
                     {pathCourse.isRequired && (
                       <span className="required-badge">Obrigatório</span>

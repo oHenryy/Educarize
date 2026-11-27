@@ -4,6 +4,7 @@ import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import type { LearningPath } from "../types";
 import { useToast } from "../context/useToast";
+import { DIFFICULTY_LABELS, STATUS_LABELS } from "../utils/labels";
 
 export default function LearningPathFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -147,9 +148,9 @@ export default function LearningPathFormPage() {
               onChange={(e) => setFormData({ ...formData, difficulty: e.target.value })}
             >
               <option value="">Selecione...</option>
-              <option value="BEGINNER">Iniciante</option>
-              <option value="INTERMEDIATE">Intermediário</option>
-              <option value="ADVANCED">Avançado</option>
+              <option value="BEGINNER">{DIFFICULTY_LABELS.BEGINNER}</option>
+              <option value="INTERMEDIATE">{DIFFICULTY_LABELS.INTERMEDIATE}</option>
+              <option value="ADVANCED">{DIFFICULTY_LABELS.ADVANCED}</option>
             </select>
           </div>
 
@@ -170,9 +171,9 @@ export default function LearningPathFormPage() {
               value={formData.status}
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
             >
-              <option value="DRAFT">Rascunho</option>
-              <option value="PUBLISHED">Publicado</option>
-              <option value="ARCHIVED">Arquivado</option>
+              <option value="DRAFT">{STATUS_LABELS.DRAFT}</option>
+              <option value="PUBLISHED">{STATUS_LABELS.PUBLISHED}</option>
+              <option value="ARCHIVED">{STATUS_LABELS.ARCHIVED}</option>
             </select>
           </div>
         </div>

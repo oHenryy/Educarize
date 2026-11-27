@@ -4,6 +4,7 @@ import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import type { LearningPath } from "../types";
 import { useToast } from "../context/useToast";
+import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 
 export default function InstructorLearningPathsPage() {
   const { user } = useAuth();
@@ -90,10 +91,10 @@ export default function InstructorLearningPathsPage() {
                   {path.description && <p className="muted">{path.description}</p>}
                   <div className="path-meta">
                     <span className={`status-badge ${path.status.toLowerCase()}`}>
-                      {path.status}
+                      {labelOf(STATUS_LABELS, path.status)}
                     </span>
                     {path.difficulty && (
-                      <span className="difficulty-badge">{path.difficulty}</span>
+                      <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, path.difficulty)}</span>
                     )}
                     {path.estimatedHours && <span>{path.estimatedHours}h</span>}
                     {path.courses && (

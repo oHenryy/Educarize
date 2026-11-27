@@ -5,6 +5,7 @@ import { useAuth } from "../context/useAuth";
 import type { LearningPath } from "../types";
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
+import { DIFFICULTY_LABELS, labelOf } from "../utils/labels";
 
 export default function LearningPathsPage() {
   const { user } = useAuth();
@@ -80,7 +81,7 @@ export default function LearningPathsPage() {
                   {path.description && <p className="muted">{path.description}</p>}
                   <div className="path-meta">
                     {path.difficulty && (
-                      <span className="difficulty-badge">{path.difficulty}</span>
+                      <span className="difficulty-badge">{labelOf(DIFFICULTY_LABELS, path.difficulty)}</span>
                     )}
                     {path.estimatedHours && (
                       <span>{path.estimatedHours}h estimadas</span>

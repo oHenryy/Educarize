@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import EmailPreferences from "../components/EmailPreferences";
+import { ROLE_LABELS, labelOf } from "../utils/labels";
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -57,7 +58,7 @@ export default function ProfilePage() {
             <strong>Email:</strong> {user?.email}
           </div>
           <div className="info-item">
-            <strong>Papel:</strong> {user?.role === "ADMIN" ? "Administrador" : user?.role === "INSTRUCTOR" ? "Instrutor" : "Aluno"}
+            <strong>Papel:</strong> {labelOf(ROLE_LABELS, user?.role)}
           </div>
         </div>
 

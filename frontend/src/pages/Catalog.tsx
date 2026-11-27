@@ -8,6 +8,7 @@ import type { Course, CourseCategory, CoursesPage, Favorite, MyEnrollment, Query
 import { PageHeader } from "../components/PageHeader";
 import { EmptyState } from "../components/EmptyState";
 import { useToast } from "../context/useToast";
+import { DIFFICULTY_LABELS, labelOf } from "../utils/labels";
 
 export default function CatalogPage() {
   const { user } = useAuth();
@@ -164,9 +165,9 @@ export default function CatalogPage() {
           onChange={(e) => changeFilter(setSelectedDifficulty)(e.target.value)}
         >
           <option value="">Todas as dificuldades</option>
-          <option value="BEGINNER">Iniciante</option>
-          <option value="INTERMEDIATE">Intermediário</option>
-          <option value="ADVANCED">Avançado</option>
+          <option value="BEGINNER">{DIFFICULTY_LABELS.BEGINNER}</option>
+          <option value="INTERMEDIATE">{DIFFICULTY_LABELS.INTERMEDIATE}</option>
+          <option value="ADVANCED">{DIFFICULTY_LABELS.ADVANCED}</option>
         </select>
       </div>
 
@@ -190,7 +191,7 @@ export default function CatalogPage() {
                 <h3>{course.title}</h3>
                 <p className="muted">{course.description}</p>
                 <div className="course-meta">
-                  <span>{course.difficulty ?? "BEGINNER"}</span>
+                  <span>{labelOf(DIFFICULTY_LABELS, course.difficulty ?? "BEGINNER")}</span>
                   <span>{course.durationHours ?? 0}h</span>
                   {course.category && <span>{course.category.name}</span>}
                 </div>

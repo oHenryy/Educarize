@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import type { User, Role } from "../types";
+import { ROLE_LABELS } from "../utils/labels";
 
 const roles: Role[] = ["STUDENT", "INSTRUCTOR"];
 
@@ -84,7 +85,7 @@ export default function RegisterPage() {
           >
             {roles.map((r) => (
               <option key={r} value={r}>
-                {r === "STUDENT" ? "Aluno" : "Instrutor"}
+                {ROLE_LABELS[r]}
               </option>
             ))}
           </select>

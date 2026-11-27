@@ -3,6 +3,7 @@ import { api, getErrorMessage } from "../api/client";
 import type { LessonAttachment, UploadedFile } from "../types";
 import FilePicker from "./FilePicker";
 import { formatBytes } from "../api/files";
+import { ATTACHMENT_CATEGORY_LABELS, FILE_TYPE_LABELS, labelOf } from "../utils/labels";
 
 interface LessonAttachmentsProps {
   lessonId: string;
@@ -17,15 +18,6 @@ const FILE_TYPE_ICONS: Record<string, string> = {
   DOCUMENT: "📝",
   IMAGE: "🖼️",
   OTHER: "📎",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  EXERCISE: "Exercício",
-  REFERENCE: "Referência",
-  TEMPLATE: "Template",
-  SLIDES: "Apresentação",
-  CODE: "Código",
-  OTHER: "Outro",
 };
 
 export default function LessonAttachments({ lessonId, canEdit = false }: LessonAttachmentsProps) {
@@ -181,8 +173,8 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
     });
   };
 
-  const categories = ["EXERCISE", "REFERENCE", "TEMPLATE", "SLIDES", "CODE", "OTHER"];
-  const fileTypes = ["PDF", "ZIP", "VIDEO", "LINK", "DOCUMENT", "IMAGE", "OTHER"];
+  const categories = Object.keys(ATTACHMENT_CATEGORY_LABELS);
+  const fileTypes = Object.keys(FILE_TYPE_LABELS);
 
   const filteredAttachments = filterCategory
     ? attachments.filter((att) => att.category === filterCategory)
@@ -255,7 +247,7 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
                 >
                   {fileTypes.map((type) => (
                     <option key={type} value={type}>
-                      {type}
+                      {labelOf(FILE_TYPE_LABELS, type)}
                     </option>
                   ))}
                 </select>
@@ -319,7 +311,7 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
                 <option value="">Sem categoria</option>
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
-                    {CATEGORY_LABELS[cat]}
+                    {labelOf(ATTACHMENT_CATEGORY_LABELS, cat)}
                   </option>
                 ))}
               </select>
@@ -375,7 +367,7 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
                 className={`category-filter ${filterCategory === cat ? "active" : ""}`}
                 onClick={() => setFilterCategory(filterCategory === cat ? "" : cat)}
               >
-                {CATEGORY_LABELS[cat] || "Outro"} ({groupedAttachments[cat].length})
+                {labelOf(ATTACHMENT_CATEGORY_LABELS, cat)} ({groupedAttachments[cat].length})
               </button>
             ))}
           </div>
@@ -384,7 +376,7 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
             <div key={category} className="attachment-category-group">
               {!filterCategory && (
                 <h4 className="category-title">
-                  {CATEGORY_LABELS[category] || "Outro"}
+                  {labelOf(ATTACHMENT_CATEGORY_LABELS, category)}
                 </h4>
               )}
               <div className="attachments-list">
@@ -407,7 +399,7 @@ export default function LessonAttachments({ lessonId, canEdit = false }: LessonA
                         <p className="attachment-description">{attachment.description}</p>
                       )}
                       <div className="attachment-meta">
-                        <span className="file-type">{attachment.fileType}</span>
+                        <span className="file-type">{labelOf(FILE_TYPE_LABELS, attachment.fileType)}</span>
                         {!!attachment.fileSize && (
                           <span className="file-size">{formatBytes(attachment.fileSize)}</span>
                         )}
