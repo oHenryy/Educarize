@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,7 +7,6 @@ import { learningPathFields } from "@shared/content";
 import { getErrorMessage } from "../api/client";
 import { useLearningPath, useSavePath } from "../api/pathQueries";
 import FieldError from "../components/forms/FieldError";
-import { useAuth } from "../context/useAuth";
 import type { LearningPath } from "../types";
 import { DIFFICULTY_LABELS, STATUS_LABELS, optionsOf } from "../utils/labels";
 import { optionalNumber } from "../utils/quizForm";
@@ -18,13 +17,10 @@ type FormOutput = z.output<typeof schema>;
 
 export default function LearningPathFormPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const isEditing = !!id;
-  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
-  const pathQuery = useLearningPath(id, isEditing && canManage);
+  const pathQuery = useLearningPath(id, isEditing);
 
-  if (!canManage) return <Navigate to="/catalog" replace />;
 
   return (
     <div className="learning-path-form-page">

@@ -1,16 +1,18 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, getErrorMessage } from "../../api/client";
-import { useCourseCertificate, useCourseProgress, type CertificateSummary } from "../../api/courseQueries";
-import { queryKeys } from "../../api/queryClient";
+import { getErrorMessage } from "../../api/client";
+import {
+  downloadCertificate,
+  useCertificateMutations,
+  useCourseCertificate,
+  useCourseProgress,
+} from "../../api/courseQueries";
 import { useToast } from "../../context/useToast";
 
 type CourseProgressPanelProps = { courseId: string; courseTitle: string };
 
 /** Progresso do aluno no curso e o certificado (baixar, apagar, gerar ou o que falta para obtê-lo). */
 export default function CourseProgressPanel({ courseId, courseTitle }: CourseProgressPanelProps) {
-  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const { data: progress } = useCourseProgress(courseId, true);
   const certificateQuery = useCourseCertificate(courseId, true);
@@ -27,37 +29,18 @@ export default function CourseProgressPanel({ courseId, courseTitle }: CoursePro
     previousCertificateId.current = currentId;
   }, [certificate?.id, certificateQuery.isSuccess, showToast]);
 
-  const refreshCertificates = () => queryClient.invalidateQueries({ queryKey: queryKeys.myCertificates });
+  const { generate, remove } = useCertificateMutations(courseId);
 
-  const generate = useMutation({
-    mutationFn: () => api.post<CertificateSummary>("/certificates/generate", { courseId }),
-    onSuccess: refreshCertificates,
-    onError: (err) =>
-      showToast(getErrorMessage(err, "Erro ao gerar certificado. Verifique se todas as aulas foram concluídas."), "error"),
-  });
-
-  const remove = useMutation({
-    mutationFn: (certificateId: string) => api.delete(`/certificates/${certificateId}`),
-    onSuccess: async () => {
-      await refreshCertificates();
-      showToast("Certificado deletado com sucesso!", "success");
-    },
-    onError: (err) => showToast(getErrorMessage(err, "Erro ao deletar certificado"), "error"),
-  });
+  const handleGenerate = () =>
+    generate.mutate(undefined, {
+      onError: (err) =>
+        showToast(getErrorMessage(err, "Erro ao gerar certificado. Verifique se todas as aulas foram concluídas."), "error"),
+    });
 
   const handleDownload = async () => {
     if (!certificate) return;
     try {
-      // O download exige a sessão, então é feito pela API e aberto como blob.
-      const res = await api.get(`/certificates/${certificate.id}/download`, { responseType: "blob" });
-      const url = URL.createObjectURL(res.data);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `certificado_${courseTitle.replace(/\s+/g, "_") || "curso"}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await downloadCertificate(certificate.id, `certificado_${courseTitle.replace(/\s+/g, "_") || "curso"}.pdf`);
     } catch {
       showToast("Erro ao baixar certificado", "error");
     }
@@ -66,7 +49,10 @@ export default function CourseProgressPanel({ courseId, courseTitle }: CoursePro
   const handleDelete = () => {
     if (!certificate) return;
     if (!confirm("Tem certeza que deseja deletar este certificado? Você poderá gerar um novo depois.")) return;
-    remove.mutate(certificate.id);
+    remove.mutate(certificate.id, {
+      onSuccess: () => showToast("Certificado deletado com sucesso!", "success"),
+      onError: (err) => showToast(getErrorMessage(err, "Erro ao deletar certificado"), "error"),
+    });
   };
 
   if (!progress) return null;
@@ -132,7 +118,7 @@ export default function CourseProgressPanel({ courseId, courseTitle }: CoursePro
               <small>Clique no botão abaixo para gerar seu certificado</small>
             </div>
           </div>
-          <button onClick={() => generate.mutate()} className="btn-primary" disabled={generate.isPending}>
+          <button onClick={handleGenerate} className="btn-primary" disabled={generate.isPending}>
             {generate.isPending ? "Gerando..." : "Gerar Certificado Agora"}
           </button>
         </div>

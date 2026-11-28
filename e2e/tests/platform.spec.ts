@@ -49,6 +49,18 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await register(caio, "Caio Instrutor", `caio${uid}@e2e.test`, "INSTRUCTOR");
     await login(admin, "admin@e2e.test", "admin123");
     await expect(admin.page.getByRole("link", { name: "Usuários" })).toBeVisible();
+
+    // As guardas de rota valem para quem digita o endereço: sem sessão vai ao login; sem o papel, ao catálogo.
+    await anon.page.goto("/instructor/courses");
+    await anon.page.waitForURL("**/login");
+    await bia.page.goto("/instructor/courses");
+    await bia.page.waitForURL("**/catalog");
+    await bia.page.goto("/admin/users");
+    await bia.page.waitForURL("**/catalog");
+    await ana.page.goto("/admin/users");
+    await ana.page.waitForURL("**/catalog");
+    await ana.page.goto("/instructor");
+    await ana.page.waitForURL("**/instructor/dashboard");
   });
 
   test("aluna confirma o e-mail pelo link recebido", async () => {

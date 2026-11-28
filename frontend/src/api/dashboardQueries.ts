@@ -100,10 +100,9 @@ export function useAdminStats() {
   });
 }
 
-export function useInstructorStats(enabled: boolean) {
+export function useInstructorStats() {
   return useQuery({
     queryKey: queryKeys.instructorStats,
     queryFn: async () => (await api.get<InstructorStats>("/instructor/dashboard/stats")).data,
-    enabled,
   });
 }

@@ -1,7 +1,52 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "./client";
+import { API_URL, api } from "./client";
 import { queryKeys } from "./queryClient";
 import type { LessonAttachment, Note, Quiz, QuizAttempt } from "../types";
+import { resumePosition } from "../utils/video";
+
+// ---------- vídeo da aula ----------
+
+type ResumeData = { lastPositionSeconds: number; videoDurationSeconds: number | null } | null;
+
+/** Onde o aluno parou no vídeo (em segundos). Sempre atual: o aluno pode ter assistido em outra aba. */
+export function useLessonResume(lessonId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.lessonResume(lessonId),
+    queryFn: async () => {
+      const data = (await api.get<ResumeData>(`/progress/lesson/${lessonId}`)).data;
+      return resumePosition(data?.lastPositionSeconds, data?.videoDurationSeconds);
+    },
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export type VideoProgressBody = {
+  lessonId: string;
+  positionSeconds: number;
+  durationSeconds: number;
+  watchedDeltaSeconds: number;
+};
+
+/**
+ * Registra o tempo assistido. Devolve se a aula foi concluída automaticamente (90% assistido).
+ * O envio final usa `keepalive`: a página pode estar fechando e o envio precisa terminar mesmo assim.
+ */
+export async function reportVideoProgress(body: VideoProgressBody, final: boolean): Promise<boolean> {
+  if (final) {
+    const res = await fetch(`${API_URL}/progress/video`, {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+      headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+      body: JSON.stringify(body),
+    });
+    return res.ok ? !!(await res.json())?.autoCompleted : false;
+  }
+  return !!(await api.post<{ autoCompleted?: boolean }>("/progress/video", body)).data?.autoCompleted;
+}
 
 // ---------- anotações (pessoais, de quem tem acesso ao conteúdo do curso) ----------
 

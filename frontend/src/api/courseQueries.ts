@@ -64,6 +64,67 @@ export function useRefreshCompletion(courseId: string | undefined) {
     ]);
 }
 
+/** Marca ou desmarca uma aula como concluída. Ao concluir a última aula, o backend emite o certificado sozinho. */
+export function useToggleLessonComplete(courseId: string | undefined) {
+  const refreshCompletion = useRefreshCompletion(courseId);
+  return useMutation({
+    mutationFn: ({ lessonId, completed }: { lessonId: string; completed: boolean }) =>
+      api.post(completed ? "/progress/incomplete" : "/progress/complete", { lessonId }),
+    onSuccess: refreshCompletion,
+  });
+}
+
+// ---------- certificados ----------
+
+export function useCertificateMutations(courseId: string) {
+  const queryClient = useQueryClient();
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.myCertificates });
+
+  const generate = useMutation({
+    mutationFn: () => api.post<CertificateSummary>("/certificates/generate", { courseId }),
+    onSuccess: refresh,
+  });
+  const remove = useMutation({
+    mutationFn: (certificateId: string) => api.delete(`/certificates/${certificateId}`),
+    onSuccess: refresh,
+  });
+
+  return { generate, remove };
+}
+
+/** O download exige a sessão: o PDF vem pela API e é salvo como arquivo pelo navegador. */
+export async function downloadCertificate(certificateId: string, fileName: string) {
+  const res = await api.get<Blob>(`/certificates/${certificateId}/download`, { responseType: "blob" });
+  const url = URL.createObjectURL(res.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export type VerifiedCertificate = {
+  valid: true;
+  verificationCode: string;
+  studentName: string;
+  courseTitle: string;
+  courseDurationHours: number;
+  instructorName: string;
+  issuedAt: string;
+};
+
+/** Verificação pública (sem login) pelo código impresso no certificado. */
+export function useVerifyCertificate(code: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.certificateVerification(code ?? ""),
+    queryFn: async () =>
+      (await api.get<VerifiedCertificate>(`/certificates/verify/${encodeURIComponent(code ?? "")}`)).data,
+    enabled: !!code,
+  });
+}
+
 export function useIsFavorite(courseId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.favorite(courseId ?? ""),
@@ -144,17 +205,34 @@ export function useCommentMutations(lessonId: string) {
   };
 }
 
+// ---------- criação e edição (instrutor) ----------
+
+/** Cria (sem `courseId`) ou atualiza um curso. Um curso novo sempre começa como rascunho. */
+export function useSaveCourse(courseId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (values: Record<string, unknown>) => {
+      if (courseId) return (await api.put<{ id: string }>(`/courses/${courseId}`, values)).data;
+      return (await api.post<{ id: string }>("/courses", { ...values, status: undefined })).data;
+    },
+    onSuccess: (saved) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.course(saved.id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
+      ]),
+  });
+}
+
 // ---------- lista do instrutor e alunos ----------
 
 /** Cursos do instrutor (admin vê todos, inclusive rascunhos), paginados. */
-export function useInstructorCourses(page: number, instructorId: string | undefined, enabled: boolean) {
+export function useInstructorCourses(page: number, instructorId: string | undefined) {
   const params = { page, instructorId };
   return useQuery({
     queryKey: queryKeys.instructorCourses(params),
     queryFn: async () => (await api.get<CoursesPage>("/courses", { params: { ...params, limit: 12 } })).data,
     // Ao trocar de página, a anterior continua na tela até a nova chegar.
     placeholderData: keepPreviousData,
-    enabled,
   });
 }
 

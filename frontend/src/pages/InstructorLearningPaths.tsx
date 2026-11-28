@@ -1,4 +1,4 @@
-import { Link, Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
 import { useDeletePath, useInstructorPaths } from "../api/pathQueries";
 import { useAuth } from "../context/useAuth";
@@ -8,8 +8,7 @@ import { DIFFICULTY_LABELS, STATUS_LABELS, labelOf } from "../utils/labels";
 export default function InstructorLearningPathsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
-  const pathsQuery = useInstructorPaths(canManage ? user?.id : undefined);
+  const pathsQuery = useInstructorPaths(user?.id);
   const deletePath = useDeletePath();
 
   const handleDelete = (id: string, title: string) => {
@@ -19,7 +18,6 @@ export default function InstructorLearningPathsPage() {
     });
   };
 
-  if (!canManage) return <Navigate to="/catalog" replace />;
 
   if (pathsQuery.isPending) {
     return <div className="loading">Carregando trilhas...</div>;

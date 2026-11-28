@@ -160,12 +160,17 @@ Educarize/
 │   ├── src/
 │   │   ├── api/             # Cliente HTTP (Axios), cache (TanStack Query) e consultas/mutações por área
 │   │   ├── components/      # Componentes React reutilizáveis
+│   │   │   ├── layout/      # Menu do topo (por papel) e aviso de e-mail não confirmado
 │   │   │   ├── course/      # Partes da página do curso (player, quiz, materiais, anotações, comentários, avaliações)
 │   │   │   ├── content/     # Editor de conteúdo (formulários de módulo, aula, quiz e questão)
+│   │   │   ├── admin/       # Linha da tabela de usuários
+│   │   │   ├── dashboard/   # Peças dos painéis do administrador e do instrutor
+│   │   │   ├── messages/    # Conversas, chat e indicador de "digitando"
 │   │   │   └── forms/       # Peças comuns de formulário
+│   │   ├── routes/          # Rotas e guardas de acesso (login e papel)
 │   │   ├── pages/           # Páginas da aplicação
 │   │   ├── context/         # Context API (Auth, Toast, Socket)
-│   │   ├── utils/           # Utilitários (rótulos em português, datas, vídeo, quiz)
+│   │   ├── utils/           # Utilitários (rótulos em português, datas, papéis, vídeo, quiz)
 │   │   └── types.ts         # Definições TypeScript
 │   └── public/              # Arquivos estáticos
 ├── e2e/                     # Testes de ponta a ponta (Playwright)
@@ -177,7 +182,12 @@ Educarize/
 
 - **Dados da API:** sempre por TanStack Query (`src/api/*Queries.ts`), com as chaves em `src/api/queryClient.ts`.
   Quem altera dados invalida as chaves afetadas, em vez de recarregar listas manualmente. O cache é limpo quando
-  o usuário muda (login, logout ou sessão expirada).
+  o usuário muda (login, logout ou sessão expirada). O lint impede, fora de `src/api`, importar o cliente HTTP
+  (`api`), as chaves do cache ou os hooks do TanStack (`useQuery`, `useMutation`...): uma tela nova pede um hook
+  em `*Queries.ts`.
+- **Rotas e permissões:** ficam em `src/routes/AppRoutes.tsx`. `RequireAuth` protege grupos de rotas (logado,
+  instrutor/administrador, administrador), então as páginas não repetem a checagem de papel. O menu
+  (`components/layout/Layout.tsx`) usa os mesmos papéis.
 - **Validação:** os campos de curso, trilha, categoria, módulo, aula, quiz e questão (`@shared/content`) e os de conta
   — cadastro, login e senhas — (`@shared/account`) ficam em `backend/src/validation/shared/` e são importados pelos
   formulários do frontend. Uma regra nova vale para a API e para o formulário ao mesmo tempo. Campos de texto simples
@@ -195,9 +205,6 @@ Educarize/
 - **Tempo real:** os eventos do Socket.io (notificações e mensagens) entram no cache em um só lugar,
   `src/api/useRealtimeSync.ts`; as telas só leem as consultas. Uma tela assina um evento direto (`useSocketEvent`)
   apenas para reagir a ele, como marcar como lida a conversa aberta ou mostrar "digitando...".
-
-Ainda seguem o padrão antigo (chamada manual à API) a verificação pública de certificado e o reenvio do e-mail de
-confirmação, no `App.tsx`; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

@@ -1,16 +1,11 @@
-import { Navigate } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
 import { useInstructorStats } from "../api/dashboardQueries";
 import { DashboardSection, RecentComments, RecentEnrollments, StatCard } from "../components/dashboard/DashboardParts";
 import { EnrollmentsChart } from "../components/dashboard/EnrollmentsChart";
-import { useAuth } from "../context/useAuth";
 
 export default function InstructorDashboardPage() {
-  const { user } = useAuth();
-  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
-  const { data: stats, isPending, error } = useInstructorStats(canManage);
+  const { data: stats, isPending, error } = useInstructorStats();
 
-  if (!canManage) return <Navigate to="/catalog" replace />;
   if (isPending) return <div className="loading">Carregando dashboard...</div>;
   if (error) return <div className="error">{getErrorMessage(error, "Erro ao carregar estatísticas")}</div>;
 

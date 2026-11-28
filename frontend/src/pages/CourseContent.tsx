@@ -17,9 +17,8 @@ export default function CourseContentPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
 
-  const canEditCourses = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
-  const courseQuery = useCourse(canEditCourses ? id : undefined);
-  const modulesQuery = useCourseModules(id, canEditCourses);
+  const courseQuery = useCourse(id);
+  const modulesQuery = useCourseModules(id);
   const modules = modulesQuery.data ?? [];
   const content = useContentMutations(id);
 
@@ -33,7 +32,6 @@ export default function CourseContentPage() {
   const fail = (fallback: string) => (err: unknown) => showToast(getErrorMessage(err, fallback), "error");
   const isEditingInline = !!editingModuleId || !!editingLessonId;
 
-  if (!canEditCourses) return <Navigate to="/catalog" replace />;
   if (courseQuery.data && courseQuery.data.instructor?.id !== user?.id && user?.role !== "ADMIN") {
     return <Navigate to="/instructor/courses" replace />;
   }

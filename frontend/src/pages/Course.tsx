@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
-import { api, getErrorMessage } from "../api/client";
+import { getErrorMessage } from "../api/client";
 import {
   useCourse,
   useCourseProgress,
@@ -10,6 +9,7 @@ import {
   useMyEnrollments,
   useRefreshCompletion,
   useToggleFavorite,
+  useToggleLessonComplete,
   type CourseDetails,
 } from "../api/courseQueries";
 import { useAuth } from "../context/useAuth";
@@ -73,13 +73,7 @@ export default function CoursePage() {
     [course, currentLesson, isEnrolled, progress]
   );
 
-  const toggleLessonComplete = useMutation({
-    mutationFn: ({ lessonId, completed }: { lessonId: string; completed: boolean }) =>
-      api.post(completed ? "/progress/incomplete" : "/progress/complete", { lessonId }),
-    // O backend emite o certificado sozinho ao concluir a última aula: basta atualizar progresso e certificado.
-    onSuccess: refreshCompletion,
-    onError: (err) => showToast(getErrorMessage(err, "Erro ao atualizar progresso"), "error"),
-  });
+  const toggleLessonComplete = useToggleLessonComplete(id);
 
   const handleAutoCompleted = useCallback(() => {
     showToast("✓ Aula concluída: você assistiu ao vídeo.", "success");
@@ -162,7 +156,10 @@ export default function CoursePage() {
               <div className="lesson-actions">
                 <button
                   onClick={() =>
-                    toggleLessonComplete.mutate({ lessonId: currentLesson.id, completed: currentLessonCompleted })
+                    toggleLessonComplete.mutate(
+                      { lessonId: currentLesson.id, completed: currentLessonCompleted },
+                      { onError: (err) => showToast(getErrorMessage(err, "Erro ao atualizar progresso"), "error") }
+                    )
                   }
                   className={`btn-${currentLessonCompleted ? "success" : "primary"}`}
                   disabled={toggleLessonComplete.isPending}

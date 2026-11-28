@@ -3,6 +3,7 @@ import { getErrorMessage } from "../../api/client";
 import { useAllTags, useCourseTags, useTagMutations } from "../../api/courseQueries";
 import { useAuth } from "../../context/useAuth";
 import { useToast } from "../../context/useToast";
+import { isStaff } from "../../utils/roles";
 
 interface CourseTagsProps {
   courseId: string;
@@ -12,7 +13,7 @@ interface CourseTagsProps {
 export default function CourseTags({ courseId, canEdit = false }: CourseTagsProps) {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const editable = canEdit && (user?.role === "INSTRUCTOR" || user?.role === "ADMIN");
+  const editable = canEdit && isStaff(user?.role);
   const tagsQuery = useCourseTags(courseId);
   const { data: allTags = [] } = useAllTags(editable);
   const { add, remove } = useTagMutations(courseId);

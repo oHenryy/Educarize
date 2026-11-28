@@ -2,13 +2,11 @@ import { useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { courseFields, courseStatus } from "@shared/content";
-import { api, getErrorMessage } from "../api/client";
+import { getErrorMessage } from "../api/client";
 import { useCategories } from "../api/catalogQueries";
-import { useCourse, type CourseDetails } from "../api/courseQueries";
-import { queryKeys } from "../api/queryClient";
+import { useCourse, useSaveCourse, type CourseDetails } from "../api/courseQueries";
 import FilePicker from "../components/FilePicker";
 import FieldError from "../components/forms/FieldError";
 import { useAuth } from "../context/useAuth";
@@ -26,13 +24,11 @@ export default function CourseFormPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const isEdit = !!id;
-  const canEditCourses = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
 
   const categories = useCategories();
-  const courseQuery = useCourse(isEdit && canEditCourses ? id : undefined);
+  const courseQuery = useCourse(isEdit ? id : undefined);
   const course = courseQuery.data;
 
-  if (!canEditCourses) return <Navigate to="/catalog" replace />;
   if (course && course.instructor?.id !== user?.id && user?.role !== "ADMIN") {
     return <Navigate to="/instructor/courses" replace />;
   }
@@ -67,7 +63,6 @@ export default function CourseFormPage() {
 function CourseFormFields({ course, categories }: { course?: CourseDetails; categories: CourseCategory[] }) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { showToast } = useToast();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const isAdmin = user?.role === "ADMIN";
@@ -95,32 +90,24 @@ function CourseFormFields({ course, categories }: { course?: CourseDetails; cate
   });
   const coverImageUrl = useWatch({ control, name: "coverImageUrl" });
 
-  const save = useMutation({
-    mutationFn: async (values: FormOutput) => {
-      if (course) return (await api.put<{ id: string }>(`/courses/${course.id}`, values)).data;
-      // Status só existe na edição: um curso novo sempre começa como rascunho.
-      return (await api.post<{ id: string }>("/courses", { ...values, status: undefined })).data;
-    },
-    onSuccess: async (saved) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.course(saved.id) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.courseLists }),
-      ]);
-      if (course) {
-        showToast("Curso atualizado com sucesso!", "success");
-        navigate("/instructor/courses");
-      } else {
-        showToast("Curso criado com sucesso!", "success");
-        // Segue para a edição, onde é possível publicar o curso.
-        navigate(`/instructor/courses/${saved.id}/edit`);
-      }
-    },
-    onError: (err) => setSubmitError(getErrorMessage(err, "Erro ao salvar curso")),
-  });
+  // Status só existe na edição: um curso novo sempre começa como rascunho.
+  const save = useSaveCourse(course?.id);
 
   const onSubmit = (values: FormOutput) => {
     setSubmitError(null);
-    save.mutate(values);
+    save.mutate(values, {
+      onSuccess: (saved) => {
+        if (course) {
+          showToast("Curso atualizado com sucesso!", "success");
+          navigate("/instructor/courses");
+        } else {
+          showToast("Curso criado com sucesso!", "success");
+          // Segue para a edição, onde é possível publicar o curso.
+          navigate(`/instructor/courses/${saved.id}/edit`);
+        }
+      },
+      onError: (err) => setSubmitError(getErrorMessage(err, "Erro ao salvar curso")),
+    });
   };
 
   return (

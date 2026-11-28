@@ -12,6 +12,7 @@ import { useToast } from "../context/useToast";
 import type { Course } from "../types";
 import { DIFFICULTY_LABELS, optionsOf } from "../utils/labels";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
+import { isStaff } from "../utils/roles";
 
 type Filters = Omit<CatalogParams, "page">;
 
@@ -65,7 +66,7 @@ export default function CatalogPage() {
         title="Catálogo de Cursos"
         subtitle="Explore os cursos disponíveis e matricule-se para começar a aprender."
         actions={
-          user?.role === "INSTRUCTOR" || user?.role === "ADMIN" ? (
+          isStaff(user?.role) ? (
             <Link to="/instructor/courses" className="btn-primary">
               Meus Cursos
             </Link>

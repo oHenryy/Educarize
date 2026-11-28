@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
 import { useLearningPath, usePathCourseMutations, usePublishedCourses } from "../api/pathQueries";
-import { useAuth } from "../context/useAuth";
 import type { LearningPathCourse } from "../types";
 import { useDebouncedValue } from "../utils/useDebouncedValue";
 import { useToast } from "../context/useToast";
@@ -10,11 +9,9 @@ import SortableList from "../components/SortableList";
 
 export default function LearningPathCoursesPage() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
-  const pathQuery = useLearningPath(id, canManage);
+  const pathQuery = useLearningPath(id, true);
   const { add, remove, reorder } = usePathCourseMutations(id ?? "");
   const [showAddForm, setShowAddForm] = useState(false);
   const [selectedCourseId, setSelectedCourseId] = useState("");
@@ -58,7 +55,6 @@ export default function LearningPathCoursesPage() {
       onError: (err) => showToast(getErrorMessage(err, "Erro ao reordenar curso"), "error"),
     });
 
-  if (!canManage) return <Navigate to="/catalog" replace />;
 
   if (pathQuery.isPending) {
     return <div className="loading">Carregando...</div>;

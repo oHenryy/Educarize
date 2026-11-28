@@ -66,6 +66,13 @@ export function useVerifyEmail() {
   });
 }
 
+/** Reenvia o link de confirmação de e-mail para o usuário logado. */
+export function useResendVerification() {
+  return useMutation({
+    mutationFn: async () => (await api.post<{ message: string }>("/auth/resend-verification")).data.message,
+  });
+}
+
 // ---------- preferências de e-mail ----------
 
 export function useEmailPreferences() {

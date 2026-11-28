@@ -1,49 +1,20 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
-
-type VerifiedCertificate = {
-  valid: true;
-  verificationCode: string;
-  studentName: string;
-  courseTitle: string;
-  courseDurationHours: number;
-  instructorName: string;
-  issuedAt: string;
-};
+import { getErrorMessage } from "../api/client";
+import { useVerifyCertificate } from "../api/courseQueries";
+import { formatDate } from "../utils/date";
 
 /** Página pública: confere a autenticidade de um certificado pelo código impresso (ou pelo QR code). */
 export default function VerifyCertificatePage() {
   const { code } = useParams<{ code?: string }>();
   const navigate = useNavigate();
   const [input, setInput] = useState(code ?? "");
-  const [certificate, setCertificate] = useState<VerifiedCertificate | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!code) return;
-    let cancelled = false;
-
-    async function verify() {
-      setLoading(true);
-      setError(null);
-      setCertificate(null);
-      try {
-        const { data } = await api.get<VerifiedCertificate>(`/certificates/verify/${encodeURIComponent(code!)}`);
-        if (!cancelled) setCertificate(data);
-      } catch (err) {
-        if (!cancelled) setError(getErrorMessage(err, "Não foi possível verificar o certificado agora."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    verify();
-    return () => {
-      cancelled = true;
-    };
-  }, [code]);
+  const verification = useVerifyCertificate(code);
+  const certificate = verification.data;
+  const loading = verification.isFetching;
+  const error = verification.isError
+    ? getErrorMessage(verification.error, "Não foi possível verificar o certificado agora.")
+    : null;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -92,7 +63,7 @@ export default function VerifyCertificatePage() {
             <dt>Instrutor</dt>
             <dd style={{ margin: 0 }}>{certificate.instructorName}</dd>
             <dt>Emitido em</dt>
-            <dd style={{ margin: 0 }}>{new Date(certificate.issuedAt).toLocaleDateString("pt-BR")}</dd>
+            <dd style={{ margin: 0 }}>{formatDate(certificate.issuedAt)}</dd>
             <dt>Código</dt>
             <dd style={{ margin: 0 }}>{certificate.verificationCode}</dd>
           </dl>

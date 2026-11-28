@@ -74,6 +74,7 @@ export const queryKeys = {
   lessonResume: (lessonId: string) => ["progress", "lesson", lessonId] as const,
   myEnrollments: ["enrollments", "my"] as const,
   myCertificates: ["certificates", "my"] as const,
+  certificateVerification: (code: string) => ["certificates", "verify", code] as const,
   /** Prefixo de tudo sobre favoritos (lista e "este curso é favorito?"). */
   favorites: ["favorites"] as const,
   myFavorites: ["favorites", "list"] as const,

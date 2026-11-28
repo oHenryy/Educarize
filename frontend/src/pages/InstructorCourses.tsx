@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
 import { useInstructorCourses } from "../api/courseQueries";
 import { useAuth } from "../context/useAuth";
@@ -12,11 +12,9 @@ export default function InstructorCoursesPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [page, setPage] = useState(1);
-  const canManage = user?.role === "INSTRUCTOR" || user?.role === "ADMIN";
   // Admin vê todos os cursos; instrutor vê apenas os seus (inclusive rascunhos).
-  const coursesQuery = useInstructorCourses(page, user?.role === "ADMIN" ? undefined : user?.id, canManage);
+  const coursesQuery = useInstructorCourses(page, user?.role === "ADMIN" ? undefined : user?.id);
 
-  if (!canManage) return <Navigate to="/catalog" replace />;
   if (coursesQuery.isPending) return <div className="loading">Carregando cursos...</div>;
   if (coursesQuery.isError) return <p className="error">{getErrorMessage(coursesQuery.error, "Erro ao carregar cursos")}</p>;
 
