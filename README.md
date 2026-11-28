@@ -178,8 +178,10 @@ Educarize/
 - **Dados da API:** sempre por TanStack Query (`src/api/*Queries.ts`), com as chaves em `src/api/queryClient.ts`.
   Quem altera dados invalida as chaves afetadas, em vez de recarregar listas manualmente. O cache é limpo quando
   o usuário muda (login, logout ou sessão expirada).
-- **Validação:** os campos de curso, trilha, categoria, módulo, aula, quiz e questão ficam em `backend/src/validation/shared/` e são
-  importados no frontend como `@shared/content`. Uma regra nova vale para a API e para o formulário ao mesmo tempo.
+- **Validação:** os campos de curso, trilha, categoria, módulo, aula, quiz e questão (`@shared/content`) e os de conta
+  — cadastro, login e senhas — (`@shared/account`) ficam em `backend/src/validation/shared/` e são importados pelos
+  formulários do frontend. Uma regra nova vale para a API e para o formulário ao mesmo tempo. Campos de texto simples
+  usam `components/forms/TextField.tsx` (rótulo, campo e mensagem de erro).
 - **Rótulos:** valores da API (papéis, dificuldade, status, tipos de material) aparecem pela tradução de
   `src/utils/labels.ts`, nunca crus.
 
@@ -194,7 +196,8 @@ Educarize/
   `src/api/useRealtimeSync.ts`; as telas só leem as consultas. Uma tela assina um evento direto (`useSocketEvent`)
   apenas para reagir a ele, como marcar como lida a conversa aberta ou mostrar "digitando...".
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) as telas de conta; a migração pode ser feita aos poucos.
+Ainda seguem o padrão antigo (chamada manual à API) a verificação pública de certificado e o reenvio do e-mail de
+confirmação, no `App.tsx`; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

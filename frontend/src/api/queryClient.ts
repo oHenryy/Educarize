@@ -65,6 +65,8 @@ export const queryKeys = {
   conversations: ["messages", "conversations"] as const,
   conversation: (partnerId: string) => ["messages", "conversation", partnerId] as const,
   chatUsers: (search: string) => ["users", "chat", search] as const,
+  /** Fora do prefixo "notifications", que só guarda listas de notificações. */
+  emailPreferences: ["preferences", "email"] as const,
 
   lessonNotes: (lessonId: string) => ["notes", lessonId] as const,
   quizAttempts: (quizId: string) => ["quiz", quizId, "attempts"] as const,

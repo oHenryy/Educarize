@@ -16,13 +16,18 @@ import {
   quizFields,
   text,
 } from "./shared/content";
+import {
+  adminResetPasswordFields,
+  changePasswordFields,
+  forgotPasswordFields,
+  loginFields,
+  registerFields,
+  resetPasswordFields,
+} from "./shared/account";
 
 // ---------- blocos reutilizáveis ----------
-// Os blocos e os campos de conteúdo do curso ficam em ./shared/content, também usados pelos formulários do frontend.
-const password = (label: string) =>
-  z.string({ required_error: `${label} é obrigatória` })
-    .min(6, `${label} deve ter pelo menos 6 caracteres`)
-    .max(128, `${label} deve ter no máximo 128 caracteres`);
+// Os blocos e os campos de conteúdo (./shared/content) e de conta (./shared/account) também são usados pelos
+// formulários do frontend.
 
 // ---------- params / query ----------
 export const idParam = z.object({ id }).passthrough();
@@ -37,22 +42,14 @@ export const paginationQuery = z
 
 // ---------- auth / admin ----------
 export const registerBody = z.object({
-  name: text("Nome", 100),
-  email: z.string({ required_error: "Email é obrigatório" }).trim().toLowerCase().email("Email inválido").max(254),
-  password: password("Senha"),
+  ...registerFields,
   // Papéis não permitidos (ex.: ADMIN) são convertidos em STUDENT pelo service.
   role: z.string().optional(),
 });
 
-export const loginBody = z.object({
-  email: z.string({ required_error: "Email é obrigatório" }).trim().min(1, "Email é obrigatório").max(254),
-  password: z.string({ required_error: "Senha é obrigatória" }).min(1, "Senha é obrigatória").max(128),
-});
+export const loginBody = z.object(loginFields);
 
-export const changePasswordBody = z.object({
-  currentPassword: z.string({ required_error: "Senha atual é obrigatória" }).min(1, "Senha atual é obrigatória").max(128),
-  newPassword: password("A nova senha"),
-});
+export const changePasswordBody = z.object(changePasswordFields);
 
 /** Busca de usuários (seletor de conversa, transferência de conteúdo). */
 export const usersQuery = z.object({
@@ -65,21 +62,19 @@ export const usersQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-export const forgotPasswordBody = z.object({
-  email: z.string({ required_error: "Email é obrigatório" }).trim().min(1, "Email é obrigatório").max(254),
-});
+export const forgotPasswordBody = z.object(forgotPasswordFields);
 
 export const tokenBody = z.object({
   token: z.string({ required_error: "Token é obrigatório" }).min(1, "Token é obrigatório").max(200),
 });
 
-export const resetPasswordWithTokenBody = tokenBody.extend({ newPassword: password("A nova senha") });
+export const resetPasswordWithTokenBody = tokenBody.extend(resetPasswordFields);
 
 export const updateRoleBody = z.object({
   role: z.enum(["ADMIN", "INSTRUCTOR", "STUDENT"], { errorMap: () => ({ message: "Papel inválido" }) }),
 });
 
-export const resetPasswordBody = z.object({ newPassword: password("A senha") });
+export const resetPasswordBody = z.object(adminResetPasswordFields);
 
 export const transferContentBody = z.object({ targetUserId: id });
 

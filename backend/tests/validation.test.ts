@@ -21,6 +21,16 @@ describe("validação de entrada e tratamento de erros", () => {
     expect(res.body.details[0].field).toBe("title");
   });
 
+  it("aplica as regras de conta compartilhadas com o frontend", async () => {
+    const empty = await api.post("/auth/register").send({ name: "Sem Email", email: "", password: "senha123" });
+    expect(empty.status).toBe(400);
+    expect(empty.body.error).toBe("Email é obrigatório");
+    const short = await api.post("/auth/register").send({ name: "Curta", email: `curta${Date.now()}@test.com`, password: "123" });
+    expect(short.body.error).toBe("Senha deve ter pelo menos 6 caracteres");
+    const reset = await api.post("/auth/reset-password").send({ token: "t", newPassword: "x".repeat(129) });
+    expect(reset.body.error).toBe("A nova senha deve ter no máximo 128 caracteres");
+  });
+
   it("limita o tamanho dos textos", async () => {
     const res = await api
       .post("/comments")

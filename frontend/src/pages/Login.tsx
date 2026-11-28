@@ -1,69 +1,62 @@
-import { useState, type FormEvent } from "react";
-import { useLocation, useNavigate, Link } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
-import { useAuth } from "../context/useAuth";
-import type { User } from "../types";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { loginFields } from "@shared/account";
+import { useLogin } from "../api/accountQueries";
+import { getErrorMessage } from "../api/client";
+import { TextField } from "../components/forms/TextField";
+
+const schema = z.object(loginFields);
+type FormInput = z.input<typeof schema>;
+type FormOutput = z.output<typeof schema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const login = useLogin();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "", password: "" },
+  });
 
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || "/catalog";
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const { data } = await api.post<{ user: User }>("/auth/login", { email, password });
-      login(data.user);
-      navigate(from, { replace: true });
-    } catch (err) {
-      setError(getErrorMessage(err, "Falha ao fazer login"));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const onSubmit = (values: FormOutput) => login.mutate(values, { onSuccess: () => navigate(from, { replace: true }) });
 
   return (
     <div className="auth-card">
       <h1>Bem-vindo ao Educarize</h1>
       <p className="muted">Faça login para acessar seus cursos, trilhas e mensagens.</p>
 
-      <form onSubmit={handleSubmit} className="form">
-        <div className="form-group">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="email@exemplo.com"
-          />
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="form" noValidate>
+        <TextField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="email@exemplo.com"
+          registration={register("email")}
+          error={errors.email}
+        />
+        <TextField
+          id="password"
+          label="Senha"
+          type="password"
+          autoComplete="current-password"
+          placeholder="********"
+          registration={register("password")}
+          error={errors.password}
+        />
 
-        <div className="form-group">
-          <label htmlFor="password">Senha</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            placeholder="********"
-          />
-        </div>
+        {login.isError && <div className="error">{getErrorMessage(login.error, "Falha ao fazer login")}</div>}
 
-        {error && <div className="error">{error}</div>}
-
-        <button type="submit" disabled={loading}>
-          {loading ? "Entrando..." : "Entrar"}
+        <button type="submit" disabled={login.isPending}>
+          {login.isPending ? "Entrando..." : "Entrar"}
         </button>
       </form>
 
@@ -76,5 +69,3 @@ export default function LoginPage() {
     </div>
   );
 }
-
-

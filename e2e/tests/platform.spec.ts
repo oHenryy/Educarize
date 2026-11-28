@@ -31,6 +31,14 @@ test.describe.serial("Educarize de ponta a ponta", () => {
       "STUDENT",
       "INSTRUCTOR",
     ]);
+    // Validação no navegador com as mesmas regras e mensagens da API.
+    await anon.page.getByRole("button", { name: "Criar conta" }).click();
+    await expect(anon.page.getByText("Nome é obrigatório")).toBeVisible();
+    await expect(anon.page.getByText("Email é obrigatório")).toBeVisible();
+    await expect(anon.page.getByText("Senha deve ter pelo menos 6 caracteres")).toBeVisible();
+    await anon.page.fill("#email", "sem-arroba");
+    await anon.page.getByRole("button", { name: "Criar conta" }).click();
+    await expect(anon.page.getByText("Email inválido")).toBeVisible();
 
     await register(ana, "Ana Instrutora", `ana${uid}@e2e.test`, "INSTRUCTOR");
     await expect(ana.page.getByRole("link", { name: "Meus Cursos" })).toBeVisible();
@@ -683,14 +691,43 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(progress).not.toBeChecked();
     await expect(messages).toBeChecked();
 
-    await progress.check();
+    // O cache avisa a tela logo após o clique (não no mesmo instante): clica e espera o novo estado.
+    await progress.click();
+    await expect(progress).toBeChecked();
     await expect(p.getByText("Preferência salva.")).toBeVisible();
-    await messages.uncheck();
+    await messages.click();
+    await expect(messages).not.toBeChecked();
     await expect(messages).toBeEnabled();
 
     await p.reload();
     await expect(p.getByRole("checkbox", { name: /Progresso/ })).toBeChecked();
     await expect(p.getByRole("checkbox", { name: /Mensagens diretas/ })).not.toBeChecked();
+  });
+
+  test("perfil: troca de senha valida os campos e mantém a sessão", async () => {
+    const p = bia.page;
+    await p.goto("/profile");
+    const submit = p.getByRole("button", { name: "Alterar Senha" });
+    await submit.click();
+    await expect(p.getByText("Senha atual é obrigatória")).toBeVisible();
+    await expect(p.getByText("A nova senha deve ter pelo menos 6 caracteres")).toBeVisible();
+
+    await p.fill("#currentPassword", "senhaErrada1");
+    await p.fill("#newPassword", "outraSenha1");
+    await p.fill("#confirmPassword", "outraSenha2");
+    await submit.click();
+    await expect(p.getByText("As senhas não coincidem")).toBeVisible();
+
+    await p.fill("#confirmPassword", "outraSenha1");
+    await submit.click();
+    await expect(p.getByText("Senha atual incorreta")).toBeVisible();
+
+    await p.fill("#currentPassword", "novaSenha9");
+    await submit.click();
+    await expect(p.getByText("Senha alterada com sucesso. As outras sessões foram encerradas.")).toBeVisible();
+    await expect(p.locator("#currentPassword")).toHaveValue("");
+    await p.reload();
+    await expect(p.getByRole("heading", { name: "Meu Perfil" })).toBeVisible();
   });
 
   test("nenhum erro de console ou resposta 5xx durante a navegação", () => {

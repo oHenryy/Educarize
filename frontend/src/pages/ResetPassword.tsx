@@ -1,39 +1,33 @@
-import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Link, useSearchParams } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
-import { useAuth } from "../context/useAuth";
+import { PASSWORD_MIN_LENGTH, resetPasswordFields } from "@shared/account";
+import { useResetPassword } from "../api/accountQueries";
+import { getErrorMessage } from "../api/client";
+import { TextField } from "../components/forms/TextField";
+
+const schema = z
+  .object({ ...resetPasswordFields, confirmation: z.string() })
+  .refine((values) => values.newPassword === values.confirmation, {
+    message: "As senhas não conferem",
+    path: ["confirmation"],
+  });
+type FormInput = z.input<typeof schema>;
+type FormOutput = z.output<typeof schema>;
 
 export default function ResetPasswordPage() {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
-  const { updateUser } = useAuth();
-  const [password, setPassword] = useState("");
-  const [confirmation, setConfirmation] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-
-    if (password !== confirmation) {
-      setError("As senhas não conferem");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await api.post("/auth/reset-password", { token, newPassword: password });
-      // Todas as sessões foram encerradas no servidor; garante que esta também saia.
-      updateUser(null);
-      setDone(true);
-    } catch (err) {
-      setError(getErrorMessage(err, "Não foi possível redefinir a senha"));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const reset = useResetPassword();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: { newPassword: "", confirmation: "" },
+  });
 
   if (!token) {
     return (
@@ -45,11 +39,13 @@ export default function ResetPasswordPage() {
     );
   }
 
+  const serverError = reset.isError ? getErrorMessage(reset.error, "Não foi possível redefinir a senha") : null;
+
   return (
     <div className="auth-card">
       <h1>Criar nova senha</h1>
 
-      {done ? (
+      {reset.isSuccess ? (
         <>
           <div className="success-message">Senha redefinida com sucesso.</div>
           <p style={{ marginTop: "12px" }}>
@@ -57,39 +53,37 @@ export default function ResetPasswordPage() {
           </p>
         </>
       ) : (
-        <form onSubmit={handleSubmit} className="form">
-          <div className="form-group">
-            <label htmlFor="password">Nova senha</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              placeholder="Mínimo de 6 caracteres"
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="confirmation">Confirme a nova senha</label>
-            <input
-              id="confirmation"
-              type="password"
-              value={confirmation}
-              onChange={(e) => setConfirmation(e.target.value)}
-              required
-              minLength={6}
-            />
-          </div>
+        <form
+          onSubmit={handleSubmit(({ newPassword }) => reset.mutate({ token, newPassword }))}
+          className="form"
+          noValidate
+        >
+          <TextField
+            id="password"
+            label="Nova senha"
+            type="password"
+            autoComplete="new-password"
+            placeholder={`Mínimo de ${PASSWORD_MIN_LENGTH} caracteres`}
+            registration={register("newPassword")}
+            error={errors.newPassword}
+          />
+          <TextField
+            id="confirmation"
+            label="Confirme a nova senha"
+            type="password"
+            autoComplete="new-password"
+            registration={register("confirmation")}
+            error={errors.confirmation}
+          />
 
-          {error && (
+          {serverError && (
             <div className="error">
-              {error} {error.includes("expirado") && <Link to="/forgot-password">Solicitar novo link</Link>}
+              {serverError} {serverError.includes("expirado") && <Link to="/forgot-password">Solicitar novo link</Link>}
             </div>
           )}
 
-          <button type="submit" disabled={loading}>
-            {loading ? "Salvando..." : "Redefinir senha"}
+          <button type="submit" disabled={reset.isPending}>
+            {reset.isPending ? "Salvando..." : "Redefinir senha"}
           </button>
         </form>
       )}

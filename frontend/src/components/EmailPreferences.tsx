@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { api, getErrorMessage } from "../api/client";
+import { useEmailPreferences, useUpdateEmailPreference } from "../api/accountQueries";
+import { getErrorMessage } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { useToast } from "../context/useToast";
-import type { NotificationCategory, NotificationPreference } from "../types";
+import type { NotificationCategory } from "../types";
 
 const CATEGORY_INFO: Record<NotificationCategory, { label: string; hint: string }> = {
   MESSAGE: { label: "Mensagens diretas", hint: "Só quando você não está com o Educarize aberto." },
@@ -18,32 +18,17 @@ const CATEGORY_INFO: Record<NotificationCategory, { label: string; hint: string 
 export default function EmailPreferences() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const [preferences, setPreferences] = useState<NotificationPreference[] | null>(null);
-  const [saving, setSaving] = useState<NotificationCategory | null>(null);
+  const preferencesQuery = useEmailPreferences();
+  const { update, isPending } = useUpdateEmailPreference();
 
-  useEffect(() => {
-    api
-      .get<NotificationPreference[]>("/notifications/preferences")
-      .then((res) => setPreferences(res.data))
-      .catch((err) => showToast(getErrorMessage(err, "Erro ao carregar preferências"), "error"));
-  }, [showToast]);
-
-  const toggle = async (category: NotificationCategory, email: boolean) => {
-    // Otimista: o checkbox muda na hora e volta ao valor anterior se a API recusar.
-    const previous = preferences;
-    setPreferences((current) => current?.map((pref) => (pref.category === category ? { ...pref, email } : pref)) ?? null);
-    setSaving(category);
-    try {
-      const res = await api.put<NotificationPreference[]>("/notifications/preferences", { email: { [category]: email } });
-      setPreferences(res.data);
-      showToast("Preferência salva.", "success");
-    } catch (err) {
-      setPreferences(previous);
-      showToast(getErrorMessage(err, "Erro ao salvar preferência"), "error");
-    } finally {
-      setSaving(null);
-    }
-  };
+  const toggle = (category: NotificationCategory, email: boolean) =>
+    update(
+      { category, email },
+      {
+        onSuccess: () => showToast("Preferência salva.", "success"),
+        onError: (err) => showToast(getErrorMessage(err, "Erro ao salvar preferência"), "error"),
+      }
+    );
 
   return (
     <div className="email-preferences">
@@ -54,17 +39,19 @@ export default function EmailPreferences() {
       {!user?.emailVerifiedAt && (
         <p className="warning-text">Confirme seu e-mail para começar a receber as notificações por e-mail.</p>
       )}
-      {preferences === null ? (
+      {preferencesQuery.isPending ? (
         <p className="muted">Carregando...</p>
+      ) : preferencesQuery.isError ? (
+        <p className="error">{getErrorMessage(preferencesQuery.error, "Erro ao carregar preferências")}</p>
       ) : (
         <ul>
-          {preferences.map(({ category, email }) => (
+          {preferencesQuery.data.map(({ category, email }) => (
             <li key={category}>
               <label>
                 <input
                   type="checkbox"
                   checked={email}
-                  disabled={saving !== null}
+                  disabled={isPending}
                   onChange={(e) => toggle(category, e.target.checked)}
                 />
                 <span>

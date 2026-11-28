@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { z } from "zod";
+import { PASSWORD_MIN_LENGTH, adminResetPasswordFields } from "@shared/account";
 import { useAdminUserMutations, useTransferCandidates, type AdminUser } from "../../api/adminQueries";
 import { getErrorMessage } from "../../api/client";
 import { useToast } from "../../context/useToast";
 import { formatDate } from "../../utils/date";
 import { ROLE_LABELS, labelOf, optionsOf } from "../../utils/labels";
+
+const resetPasswordSchema = z.object(adminResetPasswordFields);
 
 /** O que a linha mostra na coluna de ações: os botões ou um dos formulários em linha. */
 type Mode = "view" | "role" | "password" | "transfer";
@@ -42,8 +46,10 @@ export function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) 
     );
 
   const handleResetPassword = () => {
-    if (newPassword.length < 6) {
-      showToast("A senha deve ter pelo menos 6 caracteres", "error");
+    // Mesma regra da API (o campo fica na linha da tabela, então o erro vai para um aviso).
+    const parsed = resetPasswordSchema.safeParse({ newPassword });
+    if (!parsed.success) {
+      showToast(parsed.error.issues[0].message, "error");
       return;
     }
     if (!confirm("Tem certeza que deseja resetar a senha deste usuário?")) return;
@@ -141,10 +147,9 @@ export function UserRow({ user, isSelf }: { user: AdminUser; isSelf: boolean }) 
                 type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="Nova senha (mín. 6 caracteres)"
+                placeholder={`Nova senha (mín. ${PASSWORD_MIN_LENGTH} caracteres)`}
                 aria-label={`Nova senha de ${user.name}`}
                 style={{ marginRight: "8px", padding: "4px 8px", width: "200px" }}
-                minLength={6}
               />
               <button className="btn-primary-small" onClick={handleResetPassword} disabled={resetPassword.isPending}>
                 Confirmar

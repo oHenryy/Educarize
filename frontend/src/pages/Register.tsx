@@ -1,100 +1,83 @@
-import { useState, type FormEvent } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Link, useNavigate } from "react-router-dom";
-import { api, getErrorMessage } from "../api/client";
-import { useAuth } from "../context/useAuth";
-import type { User, Role } from "../types";
+import { PASSWORD_MIN_LENGTH, registerFields } from "@shared/account";
+import { useRegister } from "../api/accountQueries";
+import { getErrorMessage } from "../api/client";
+import { TextField } from "../components/forms/TextField";
 import { ROLE_LABELS } from "../utils/labels";
 
-const roles: Role[] = ["STUDENT", "INSTRUCTOR"];
+/** Papéis que a própria pessoa pode escolher (administradores são definidos por outro administrador). */
+const SIGNUP_ROLES = ["STUDENT", "INSTRUCTOR"] as const;
+
+const schema = z.object({ ...registerFields, role: z.enum(SIGNUP_ROLES) });
+type FormInput = z.input<typeof schema>;
+type FormOutput = z.output<typeof schema>;
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { login } = useAuth();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("STUDENT");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const signUp = useRegister();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormOutput>({
+    resolver: zodResolver(schema),
+    defaultValues: { name: "", email: "", password: "", role: "STUDENT" },
+  });
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const { data } = await api.post<{ user: User }>("/auth/register", { name, email, password, role });
-      login(data.user);
-      navigate("/catalog", { replace: true });
-    } catch (err) {
-      setError(getErrorMessage(err, "Falha ao registrar"));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const onSubmit = (values: FormOutput) =>
+    signUp.mutate(values, { onSuccess: () => navigate("/catalog", { replace: true }) });
 
   return (
     <div className="auth-card">
       <h1>Criar conta</h1>
-      <p className="muted">
-        Cadastre-se como aluno ou instrutor para começar a usar a plataforma.
-      </p>
+      <p className="muted">Cadastre-se como aluno ou instrutor para começar a usar a plataforma.</p>
 
-      <form onSubmit={handleSubmit} className="form">
-        <div className="form-group">
-          <label htmlFor="name">Nome</label>
-          <input
-            id="name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            placeholder="Seu nome"
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="email@exemplo.com"
-          />
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="password">Senha</label>
-          <input
-            id="password"
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            placeholder="********"
-          />
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="form" noValidate>
+        <TextField
+          id="name"
+          label="Nome"
+          autoComplete="name"
+          placeholder="Seu nome"
+          registration={register("name")}
+          error={errors.name}
+        />
+        <TextField
+          id="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="email@exemplo.com"
+          registration={register("email")}
+          error={errors.email}
+        />
+        <TextField
+          id="password"
+          label="Senha"
+          type="password"
+          autoComplete="new-password"
+          placeholder={`Mínimo de ${PASSWORD_MIN_LENGTH} caracteres`}
+          registration={register("password")}
+          error={errors.password}
+        />
 
         <div className="form-group">
           <label htmlFor="role">Papel</label>
-          <select
-            id="role"
-            value={role}
-            onChange={(e) => setRole(e.target.value as Role)}
-          >
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABELS[r]}
+          <select id="role" {...register("role")}>
+            {SIGNUP_ROLES.map((role) => (
+              <option key={role} value={role}>
+                {ROLE_LABELS[role]}
               </option>
             ))}
           </select>
         </div>
 
-        {error && <div className="error">{error}</div>}
+        {signUp.isError && <div className="error">{getErrorMessage(signUp.error, "Falha ao registrar")}</div>}
 
-        <button type="submit" disabled={loading}>
-          {loading ? "Criando..." : "Criar conta"}
+        <button type="submit" disabled={signUp.isPending}>
+          {signUp.isPending ? "Criando..." : "Criar conta"}
         </button>
       </form>
 
@@ -104,5 +87,3 @@ export default function RegisterPage() {
     </div>
   );
 }
-
-

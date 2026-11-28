@@ -1,55 +1,43 @@
-import { useState, type FormEvent } from "react";
-import { api, getErrorMessage } from "../api/client";
-import { useAuth } from "../context/useAuth";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { PASSWORD_MIN_LENGTH, changePasswordFields } from "@shared/account";
+import { useChangePassword } from "../api/accountQueries";
+import { getErrorMessage } from "../api/client";
 import EmailPreferences from "../components/EmailPreferences";
+import { TextField } from "../components/forms/TextField";
+import { useAuth } from "../context/useAuth";
 import { ROLE_LABELS, labelOf } from "../utils/labels";
+
+const schema = z
+  .object({ ...changePasswordFields, confirmPassword: z.string() })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    message: "As senhas não coincidem",
+    path: ["confirmPassword"],
+  });
+type FormInput = z.input<typeof schema>;
+type FormOutput = z.output<typeof schema>;
+
+const EMPTY: FormInput = { currentPassword: "", newPassword: "", confirmPassword: "" };
 
 export default function ProfilePage() {
   const { user } = useAuth();
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const change = useChangePassword();
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormOutput>({ resolver: zodResolver(schema), defaultValues: EMPTY });
 
-  async function handleChangePassword(e: FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSuccess(null);
-
-    if (newPassword.length < 6) {
-      setError("A nova senha deve ter pelo menos 6 caracteres");
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setError("As senhas não coincidem");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      await api.post("/auth/change-password", {
-        currentPassword,
-        newPassword,
-      });
-      setSuccess("Senha alterada com sucesso!");
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (err) {
-      setError(getErrorMessage(err, "Erro ao alterar senha"));
-    } finally {
-      setLoading(false);
-    }
-  }
+  const onSubmit = ({ currentPassword, newPassword }: FormOutput) =>
+    change.mutate({ currentPassword, newPassword }, { onSuccess: () => reset(EMPTY) });
 
   return (
     <div className="profile-page">
       <div className="profile-card">
         <h2>Meu Perfil</h2>
-        
+
         <div className="profile-info">
           <div className="info-item">
             <strong>Nome:</strong> {user?.name}
@@ -64,43 +52,38 @@ export default function ProfilePage() {
 
         <div className="change-password-section">
           <h3>Alterar Senha</h3>
-          <form onSubmit={handleChangePassword} className="form">
-            <label>
-              Senha Atual
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                placeholder="Digite sua senha atual"
-              />
-            </label>
-            <label>
-              Nova Senha
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={6}
-                placeholder="Mínimo 6 caracteres"
-              />
-            </label>
-            <label>
-              Confirmar Nova Senha
-              <input
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                minLength={6}
-                placeholder="Digite a nova senha novamente"
-              />
-            </label>
-            {error && <div className="error">{error}</div>}
-            {success && <div className="success">{success}</div>}
-            <button type="submit" disabled={loading} className="btn-primary">
-              {loading ? "Alterando..." : "Alterar Senha"}
+          <form onSubmit={handleSubmit(onSubmit)} className="form" noValidate>
+            <TextField
+              id="currentPassword"
+              label="Senha Atual"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Digite sua senha atual"
+              registration={register("currentPassword")}
+              error={errors.currentPassword}
+            />
+            <TextField
+              id="newPassword"
+              label="Nova Senha"
+              type="password"
+              autoComplete="new-password"
+              placeholder={`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`}
+              registration={register("newPassword")}
+              error={errors.newPassword}
+            />
+            <TextField
+              id="confirmPassword"
+              label="Confirmar Nova Senha"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Digite a nova senha novamente"
+              registration={register("confirmPassword")}
+              error={errors.confirmPassword}
+            />
+            {change.isError && <div className="error">{getErrorMessage(change.error, "Erro ao alterar senha")}</div>}
+            {change.isSuccess && <div className="success-message">{change.data}</div>}
+            <button type="submit" disabled={change.isPending} className="btn-primary">
+              {change.isPending ? "Alterando..." : "Alterar Senha"}
             </button>
           </form>
         </div>
@@ -110,4 +93,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
