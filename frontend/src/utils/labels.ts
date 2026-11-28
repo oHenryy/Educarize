@@ -81,6 +81,14 @@ export const RESOURCE_TYPE_LABELS = {
   USER: "Usuário",
 } as const;
 
+/** Ícone de cada tipo de notificação (NotificationType no backend). */
+export const NOTIFICATION_TYPE_ICONS = {
+  INFO: "ℹ️",
+  SUCCESS: "✅",
+  WARNING: "⚠️",
+  ERROR: "❌",
+} as const;
+
 /**
  * Rótulo de um valor; valores desconhecidos (ex.: um novo enum ainda sem tradução) aparecem como vieram,
  * e valores vazios usam `fallback`.

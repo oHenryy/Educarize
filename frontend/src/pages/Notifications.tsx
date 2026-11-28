@@ -1,77 +1,40 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, getErrorMessage } from "../api/client";
-import type { Notification } from "../types";
-import { PageHeader } from "../components/PageHeader";
+import { useState } from "react";
+import { getErrorMessage } from "../api/client";
+import { useNotificationMutations, useNotifications } from "../api/notificationQueries";
 import { EmptyState } from "../components/EmptyState";
+import { PageHeader } from "../components/PageHeader";
+import { Pagination } from "../components/Pagination";
 import { useToast } from "../context/useToast";
+import type { Notification } from "../types";
+import { formatDateTime } from "../utils/date";
+import { NOTIFICATION_TYPE_ICONS, labelOf } from "../utils/labels";
+
+const PAGE_SIZE = 50;
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
   const { showToast } = useToast();
+  const [page, setPage] = useState(1);
+  const notificationsQuery = useNotifications(page, PAGE_SIZE);
+  const { markRead, markAllRead, remove } = useNotificationMutations();
 
-  const fetchNotifications = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await api.get(`/notifications?page=${page}&limit=50`);
-      setNotifications(res.data.notifications || []);
-      setUnreadCount(res.data.unreadCount || 0);
-      setTotalPages(res.data.pagination?.totalPages || 1);
-    } catch (err) {
-      console.error("Erro ao carregar notificações:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, [page]);
+  if (notificationsQuery.isPending) return <div className="loading">Carregando notificações...</div>;
+  if (notificationsQuery.isError) {
+    return <div className="error">{getErrorMessage(notificationsQuery.error, "Erro ao carregar notificações")}</div>;
+  }
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [page, fetchNotifications]);
+  const { notifications, unreadCount, pagination } = notificationsQuery.data;
+  const fail = (fallback: string) => (err: unknown) => showToast(getErrorMessage(err, fallback), "error");
 
-  const handleMarkAsRead = async (notificationId: string) => {
-    try {
-      await api.put(`/notifications/${notificationId}/read`);
-      setNotifications(notifications.map(n => n.id === notificationId ? { ...n, read: true } : n));
-      setUnreadCount(Math.max(0, unreadCount - 1));
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao marcar como lida"), "error");
-    }
-  };
-
-  const handleMarkAllAsRead = async () => {
-    try {
-      await api.put("/notifications/read-all");
-      setNotifications(notifications.map(n => ({ ...n, read: true })));
-      setUnreadCount(0);
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao marcar todas como lidas"), "error");
-    }
-  };
-
-  const handleDelete = async (notificationId: string) => {
+  const handleDelete = (notification: Notification) => {
     if (!confirm("Deseja deletar esta notificação?")) return;
-
-    try {
-      await api.delete(`/notifications/${notificationId}`);
-      setNotifications(notifications.filter(n => n.id !== notificationId));
-    } catch (err) {
-      showToast(getErrorMessage(err, "Erro ao deletar notificação"), "error");
-    }
+    remove.mutate(notification, {
+      // Apagar o último item de uma página volta para a anterior.
+      onSuccess: () => {
+        if (notifications.length === 1 && page > 1) setPage(page - 1);
+      },
+      onError: fail("Erro ao deletar notificação"),
+    });
   };
-
-  const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case "SUCCESS": return "✅";
-      case "WARNING": return "⚠️";
-      case "ERROR": return "❌";
-      default: return "ℹ️";
-    }
-  };
-
-  if (loading) return <div className="loading">Carregando notificações...</div>;
 
   return (
     <div className="notifications-page">
@@ -80,7 +43,11 @@ export default function NotificationsPage() {
         subtitle="Veja os avisos importantes sobre matrículas, comentários, certificados e mais."
         actions={
           unreadCount > 0 ? (
-            <button onClick={handleMarkAllAsRead} className="btn-primary">
+            <button
+              onClick={() => markAllRead.mutate(undefined, { onError: fail("Erro ao marcar todas como lidas") })}
+              className="btn-primary"
+              disabled={markAllRead.isPending}
+            >
               Marcar todas como lidas ({unreadCount})
             </button>
           ) : null
@@ -90,65 +57,43 @@ export default function NotificationsPage() {
       {notifications.length === 0 ? (
         <EmptyState title="Nenhuma notificação" />
       ) : (
-        <>
-          <div className="notifications-list-page">
-            {notifications.map((notification) => (
-              <div
-                key={notification.id}
-                className={`notification-card ${!notification.read ? "unread" : ""}`}
-              >
-                <div className="notification-icon-large">{getNotificationIcon(notification.type)}</div>
-                <div className="notification-content-full">
-                  <div className="notification-header">
-                    <strong>{notification.title}</strong>
-                    <div>
-                      {!notification.read && (
-                        <button
-                          onClick={() => handleMarkAsRead(notification.id)}
-                          className="btn-icon-small"
-                          title="Marcar como lida"
-                        >
-                          ✓
-                        </button>
-                      )}
+        <div className="notifications-list-page">
+          {notifications.map((notification) => (
+            <div key={notification.id} className={`notification-card ${!notification.read ? "unread" : ""}`}>
+              <div className="notification-icon-large">{labelOf(NOTIFICATION_TYPE_ICONS, notification.type)}</div>
+              <div className="notification-content-full">
+                <div className="notification-header">
+                  <strong>{notification.title}</strong>
+                  <div>
+                    {!notification.read && (
                       <button
-                        onClick={() => handleDelete(notification.id)}
+                        onClick={() => markRead.mutate(notification.id, { onError: fail("Erro ao marcar como lida") })}
                         className="btn-icon-small"
-                        title="Deletar"
+                        title="Marcar como lida"
+                        aria-label="Marcar como lida"
                       >
-                        ×
+                        ✓
                       </button>
-                    </div>
+                    )}
+                    <button
+                      onClick={() => handleDelete(notification)}
+                      className="btn-icon-small"
+                      title="Deletar"
+                      aria-label="Deletar notificação"
+                    >
+                      ×
+                    </button>
                   </div>
-                  <p>{notification.message}</p>
-                  <small>{new Date(notification.createdAt).toLocaleString("pt-BR")}</small>
                 </div>
+                <p>{notification.message}</p>
+                <small>{formatDateTime(notification.createdAt)}</small>
               </div>
-            ))}
-          </div>
-
-          {totalPages > 1 && (
-            <div className="pagination">
-              <button
-                disabled={page === 1}
-                onClick={() => setPage(page - 1)}
-                className="btn-secondary"
-              >
-                Anterior
-              </button>
-              <span>Página {page} de {totalPages}</span>
-              <button
-                disabled={page === totalPages}
-                onClick={() => setPage(page + 1)}
-                className="btn-secondary"
-              >
-                Próxima
-              </button>
             </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
+
+      <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />
     </div>
   );
 }
-

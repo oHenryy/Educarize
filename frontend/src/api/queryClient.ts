@@ -57,6 +57,15 @@ export const queryKeys = {
   activityLogs: (params: ActivityLogParams) => ["admin", "logs", params] as const,
   instructorStats: ["instructor", "stats"] as const,
 
+  /** Prefixo de todas as listas de notificações (o sino e a página têm tamanhos diferentes). */
+  notifications: ["notifications"] as const,
+  notificationList: (params: { page: number; limit: number }) => ["notifications", "list", params] as const,
+  /** Prefixo de tudo das mensagens (lista de conversas e histórico de cada uma). */
+  messages: ["messages"] as const,
+  conversations: ["messages", "conversations"] as const,
+  conversation: (partnerId: string) => ["messages", "conversation", partnerId] as const,
+  chatUsers: (search: string) => ["users", "chat", search] as const,
+
   lessonNotes: (lessonId: string) => ["notes", lessonId] as const,
   quizAttempts: (quizId: string) => ["quiz", quizId, "attempts"] as const,
   courseProgress: (courseId: string) => ["progress", "course", courseId] as const,

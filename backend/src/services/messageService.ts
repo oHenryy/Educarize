@@ -41,8 +41,10 @@ export class MessageService {
       },
     });
 
-    // Entrega em tempo real ao destinatário, venha a mensagem pela API REST ou pelo socket.
+    // Entrega em tempo real, venha a mensagem pela API REST ou pelo socket: o destinatário recebe a mensagem e
+    // todas as abas do remetente, a confirmação.
     emitToUser(receiverId, "new_message", message);
+    emitToUser(senderId, "message_sent", message);
 
     const notificationService = new NotificationService();
     await notificationService

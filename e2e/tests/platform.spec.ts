@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import { apiAs, lastEmailTo, linkPathFromEmail, login, newSession, register, runtimeProblems, Session } from "./support";
 
 const uid = Date.now().toString().slice(-6);
+/** Texto do contador do sino ("9+" a partir de 10). */
+const badgeText = (unread: number) => (unread > 9 ? "9+" : String(unread));
 const courseTitle = `Curso E2E ${uid}`;
 
 let ana: Session;   // instrutora autora
@@ -518,10 +520,17 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     const unreadBefore = Number((await badge.count()) ? await badge.innerText() : 0);
 
     await bia.page.fill('input[placeholder="Digite sua mensagem..."]', `Tempo real ${uid}`);
+    const typing = ana.page.getByText("Bia Aluna está digitando...");
+    await expect(typing).toBeVisible();
     await bia.page.getByRole("button", { name: "Enviar" }).click();
     await expect(ana.page.locator(".messages-list").getByText(`Tempo real ${uid}`)).toBeVisible();
+    await expect(bia.page.locator(".messages-list").getByText(`Tempo real ${uid}`)).toBeVisible();
+    await expect(bia.page.locator('input[placeholder="Digite sua mensagem..."]')).toHaveValue("");
+    await expect(typing).toHaveCount(0);
+    // Com a conversa aberta, a mensagem já conta como lida.
+    await expect(ana.page.locator(".conversation-item", { hasText: "Bia Aluna" }).locator(".unread-badge")).toHaveCount(0);
     // O sino exibe "9+" a partir de 10 não lidas.
-    await expect(badge).toHaveText(unreadBefore + 1 > 9 ? "9+" : String(unreadBefore + 1));
+    await expect(badge).toHaveText(badgeText(unreadBefore + 1));
   });
 
   test("busca de usuário no chat consulta o servidor", async () => {
@@ -539,6 +548,37 @@ test.describe.serial("Educarize de ponta a ponta", () => {
       .toBe(true);
     await p.fill('input[placeholder="Buscar usuário..."]', "inexistente-xyz");
     await expect(p.getByText("Nenhum usuário encontrado")).toBeVisible();
+  });
+
+  test("notificações chegam na página aberta e o sino acompanha as leituras", async () => {
+    const a = ana.page;
+    const anaMe = await apiAs<{ user: { id: string } }>(ana, "GET", "/auth/me");
+    const summary = () =>
+      apiAs<{ unreadCount: number; pagination: { total: number } }>(ana, "GET", "/notifications?limit=1");
+    const unreadBefore = (await summary()).data.unreadCount;
+    const badge = a.locator(".notification-badge");
+
+    await a.goto("/notifications");
+    await a.waitForTimeout(800); // aguarda o socket conectar
+    await apiAs(bia, "POST", "/messages", { receiverId: anaMe.data.user.id, content: `Aviso ${uid}` });
+    const first = a.locator(".notification-card").first();
+    await expect(first).toContainText("Bia Aluna enviou uma mensagem para você.");
+    await expect(first).toHaveClass(/unread/);
+    await expect(badge).toHaveText(badgeText(unreadBefore + 1));
+
+    // Ler na página atualiza o sino na hora (as duas listas vêm do mesmo cache).
+    await first.getByRole("button", { name: "Marcar como lida" }).click();
+    await expect(first).not.toHaveClass(/unread/);
+    await expect(badge).toHaveCount(unreadBefore > 0 ? 1 : 0);
+    if (unreadBefore > 0) await expect(badge).toHaveText(badgeText(unreadBefore));
+
+    await a.getByRole("button", { name: /Marcar todas como lidas/ }).click();
+    await expect(badge).toHaveCount(0);
+    await expect(a.locator(".notification-card.unread")).toHaveCount(0);
+
+    const totalBefore = (await summary()).data.pagination.total;
+    await first.getByRole("button", { name: "Deletar notificação" }).click();
+    await expect.poll(async () => (await summary()).data.pagination.total).toBe(totalBefore - 1);
   });
 
   test("painéis e administração: matrículas do dia, categoria nova e logs de trilha", async () => {

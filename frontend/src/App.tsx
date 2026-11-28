@@ -6,6 +6,7 @@ import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/useAuth";
 import { ToastProvider } from "./context/ToastContext";
 import { SocketProvider } from "./context/SocketContext";
+import { useRealtimeSync } from "./api/useRealtimeSync";
 import LoginPage from "./pages/Login";
 import RegisterPage from "./pages/Register";
 import CatalogPage from "./pages/Catalog";
@@ -205,10 +206,17 @@ function Layout({ children }: { children: ReactNode }) {
   );
 }
 
+/** Eventos do socket atualizam o cache das consultas (notificações e mensagens). */
+function RealtimeSync() {
+  useRealtimeSync();
+  return null;
+}
+
 function App() {
   return (
     <AuthProvider>
       <SocketProvider>
+      <RealtimeSync />
       <ToastProvider>
         <Layout>
           <Routes>

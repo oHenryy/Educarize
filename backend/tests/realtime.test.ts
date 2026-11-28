@@ -74,6 +74,17 @@ describe("tempo real (Socket.io)", () => {
     expect(await received).toMatchObject({ content: "olá via REST", senderId: sender.user.id });
   });
 
+  it("mensagem enviada pela API REST chega às abas abertas do remetente", async () => {
+    const sender = await registerUser();
+    const receiver = await registerUser();
+    const senderSocket = await connectAs(sender);
+
+    const confirmed = nextEvent<{ content: string; receiverId: string }>(senderSocket, "message_sent");
+    await api.post("/messages").set(auth(sender)).send({ receiverId: receiver.user.id, content: "outra aba" });
+
+    expect(await confirmed).toMatchObject({ content: "outra aba", receiverId: receiver.user.id });
+  });
+
   it("mensagem pelo socket confirma ao remetente e chega ao destinatário", async () => {
     const sender = await registerUser();
     const receiver = await registerUser();

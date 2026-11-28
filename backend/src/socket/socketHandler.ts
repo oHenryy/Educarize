@@ -46,10 +46,8 @@ export function setupSocketIO(io: SocketServer) {
         }
         const { receiverId, content } = parsed.data;
 
-        const message = await messageService.sendMessage(userId, receiverId, content);
-
-        // "new_message" para o destinatário é emitido pelo próprio MessageService.
-        socket.emit("message_sent", message);
+        // "new_message" (destinatário) e "message_sent" (remetente) são emitidos pelo próprio MessageService.
+        await messageService.sendMessage(userId, receiverId, content);
 
         const unreadCount = await messageService.getUnreadCount(receiverId);
         io.to(`user:${receiverId}`).emit("unread_count_update", { count: unreadCount });

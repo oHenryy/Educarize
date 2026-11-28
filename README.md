@@ -190,9 +190,11 @@ Educarize/
   números, seções, listas de contagem e atividade recente, gráfico de matrículas).
 - **Datas:** formate com `src/utils/date.ts`. Datas sem hora vindas da API ("2026-11-05") usam `formatDayKey`:
   `new Date("2026-11-05")` é meia-noite em UTC, que no Brasil ainda é o dia anterior.
+- **Tempo real:** os eventos do Socket.io (notificações e mensagens) entram no cache em um só lugar,
+  `src/api/useRealtimeSync.ts`; as telas só leem as consultas. Uma tela assina um evento direto (`useSocketEvent`)
+  apenas para reagir a ele, como marcar como lida a conversa aberta ou mostrar "digitando...".
 
-Ainda seguem o padrão antigo (busca manual com `useEffect`) as mensagens, as notificações e as telas de conta; a
-migração pode ser feita aos poucos.
+Ainda seguem o padrão antigo (busca manual com `useEffect`) as telas de conta; a migração pode ser feita aos poucos.
 
 ### Como Rodar
 

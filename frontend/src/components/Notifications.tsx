@@ -1,86 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
-import { useSocket, useSocketEvent } from "../context/useSocket";
-import type { Notification } from "../types";
+import { getErrorMessage } from "../api/client";
+import { useNotificationMutations, useNotifications } from "../api/notificationQueries";
+import { useToast } from "../context/useToast";
+import { formatDateTime } from "../utils/date";
+import { NOTIFICATION_TYPE_ICONS, labelOf } from "../utils/labels";
 
 const DROPDOWN_LIMIT = 10;
 
+/** Sino do menu: as notificações novas chegam pelo socket direto no cache (ver useRealtimeSync). */
 export default function Notifications() {
-  const socket = useSocket();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const { showToast } = useToast();
+  const [open, setOpen] = useState(false);
+  const notificationsQuery = useNotifications(1, DROPDOWN_LIMIT);
+  const { markRead, markAllRead } = useNotificationMutations();
+  const notifications = notificationsQuery.data?.notifications ?? [];
+  const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
 
-  const fetchNotifications = useCallback(async () => {
-    try {
-      const res = await api.get<{ notifications: Notification[]; unreadCount: number }>(
-        `/notifications?limit=${DROPDOWN_LIMIT}`
-      );
-      setNotifications(res.data.notifications || []);
-      setUnreadCount(res.data.unreadCount || 0);
-    } catch (err) {
-      console.error("Erro ao carregar notificações:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fail = (fallback: string) => (err: unknown) => showToast(getErrorMessage(err, fallback), "error");
 
-  // Carrega ao abrir e ressincroniza a cada (re)conexão do socket, cobrindo o que chegou enquanto estava offline.
-  useEffect(() => {
-    fetchNotifications();
-    if (!socket) return;
-    socket.on("connect", fetchNotifications);
-    return () => {
-      socket.off("connect", fetchNotifications);
-    };
-  }, [socket, fetchNotifications]);
-
-  // Notificações novas chegam em tempo real (sem consultas periódicas ao servidor).
-  useSocketEvent<Notification>("notification", (notification) => {
-    setNotifications((prev) => [notification, ...prev.filter((n) => n.id !== notification.id)].slice(0, DROPDOWN_LIMIT));
-    setUnreadCount((count) => count + 1);
-  });
-
-  const handleMarkAsRead = async (notificationId: string) => {
-    try {
-      await api.put(`/notifications/${notificationId}/read`);
-      setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, read: true } : n)));
-      setUnreadCount((count) => Math.max(0, count - 1));
-    } catch (err) {
-      console.error("Erro ao marcar como lida:", err);
-    }
-  };
-
-  const handleMarkAllAsRead = async () => {
-    try {
-      await api.put("/notifications/read-all");
-      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-      setUnreadCount(0);
-    } catch (err) {
-      console.error("Erro ao marcar todas como lidas:", err);
-    }
-  };
-
-  const getNotificationIcon = (type: string) => {
-    switch (type) {
-      case "SUCCESS": return "✅";
-      case "WARNING": return "⚠️";
-      case "ERROR": return "❌";
-      default: return "ℹ️";
-    }
+  const toggle = () => {
+    // Ao abrir, confere com o servidor (ex.: leituras feitas em outra aba).
+    if (!open) notificationsQuery.refetch();
+    setOpen(!open);
   };
 
   return (
     <div className="notifications-container">
       <button
-        onClick={() => {
-          setShowDropdown(!showDropdown);
-          if (!showDropdown) {
-            fetchNotifications();
-          }
-        }}
+        onClick={toggle}
         className="notifications-button"
         title="Notificações"
         aria-label={unreadCount > 0 ? `Você tem ${unreadCount} notificações não lidas` : "Notificações"}
@@ -89,21 +37,26 @@ export default function Notifications() {
         {unreadCount > 0 && <span className="notification-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>}
       </button>
 
-      {showDropdown && (
+      {open && (
         <>
-          <div className="notifications-overlay" onClick={() => setShowDropdown(false)} />
+          <div className="notifications-overlay" onClick={() => setOpen(false)} />
           <div className="notifications-dropdown">
             <div className="notifications-header">
               <h4>Notificações</h4>
               {unreadCount > 0 && (
-                <button onClick={handleMarkAllAsRead} className="btn-link-small">
+                <button
+                  onClick={() => markAllRead.mutate(undefined, { onError: fail("Erro ao marcar todas como lidas") })}
+                  className="btn-link-small"
+                >
                   Marcar todas como lidas
                 </button>
               )}
             </div>
             <div className="notifications-list">
-              {loading ? (
+              {notificationsQuery.isPending ? (
                 <div className="loading">Carregando...</div>
+              ) : notificationsQuery.isError ? (
+                <p className="muted">{getErrorMessage(notificationsQuery.error, "Erro ao carregar notificações")}</p>
               ) : notifications.length === 0 ? (
                 <p className="muted">Nenhuma notificação</p>
               ) : (
@@ -112,23 +65,21 @@ export default function Notifications() {
                     key={notification.id}
                     className={`notification-item ${!notification.read ? "unread" : ""}`}
                     onClick={() => {
-                      if (!notification.read) {
-                        handleMarkAsRead(notification.id);
-                      }
+                      if (!notification.read) markRead.mutate(notification.id, { onError: fail("Erro ao marcar como lida") });
                     }}
                   >
-                    <div className="notification-icon">{getNotificationIcon(notification.type)}</div>
+                    <div className="notification-icon">{labelOf(NOTIFICATION_TYPE_ICONS, notification.type)}</div>
                     <div className="notification-content">
                       <strong>{notification.title}</strong>
                       <p>{notification.message}</p>
-                      <small>{new Date(notification.createdAt).toLocaleString("pt-BR")}</small>
+                      <small>{formatDateTime(notification.createdAt)}</small>
                     </div>
                   </div>
                 ))
               )}
             </div>
             <div className="notifications-footer">
-              <Link to="/notifications" onClick={() => setShowDropdown(false)} className="btn-link">
+              <Link to="/notifications" onClick={() => setOpen(false)} className="btn-link">
                 Ver todas as notificações
               </Link>
             </div>
@@ -138,4 +89,3 @@ export default function Notifications() {
     </div>
   );
 }
-

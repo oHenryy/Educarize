@@ -34,6 +34,16 @@ export function formatDateTime(dateString: string): string {
   });
 }
 
+/** Dia e mês ("05/11"). */
+export function formatShortDate(dateString: string): string {
+  return new Date(dateString).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+/** Dia, mês e hora ("05/11, 14:30"), para mensagens. */
+export function formatShortDateTime(dateString: string): string {
+  return new Date(dateString).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
 /**
  * Dia e mês ("05/11") de uma data sem hora ("2026-11-05"). Lida como texto: `new Date("2026-11-05")` é meia-noite
  * em UTC, que no Brasil ainda é o dia anterior.
