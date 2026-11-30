@@ -4231,6 +4231,10 @@
   gap: 12px;
 }
 
+.messages-list .load-older {
+  align-self: center;
+}
+
 .empty-messages {
   display: flex;
   align-items: center;
@@ -4358,4 +4362,19 @@
   font-size: 12px;
   color: #6b7280;
   font-style: italic;
+}
+
+/* Erro ao exibir uma tela (PageErrorBoundary) */
+.page-error {
+  max-width: 480px;
+  margin: 48px auto;
+  padding: 24px;
+  text-align: center;
+  background: #fff;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+}
+
+.page-error h2 {
+  margin-top: 0;
 }

@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/useAuth";
 import type { Role } from "../../types";
 import { ROLE_LABELS, labelOf } from "../../utils/labels";
 import { STAFF_ROLES } from "../../utils/roles";
 import Notifications from "../Notifications";
 import { EmailVerificationNotice } from "./EmailVerificationNotice";
+import { PageErrorBoundary } from "./PageErrorBoundary";
 
 type NavItem = { to: string; label: string; roles?: Role[] };
 
@@ -31,6 +32,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) => `nav-link${isActiv
 export function Layout({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     await logout();
@@ -75,7 +77,9 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       </header>
       {user && !user.emailVerifiedAt && <EmailVerificationNotice />}
-      <main className="main">{children}</main>
+      <main className="main">
+        <PageErrorBoundary resetKey={location.pathname}>{children}</PageErrorBoundary>
+      </main>
     </div>
   );
 }

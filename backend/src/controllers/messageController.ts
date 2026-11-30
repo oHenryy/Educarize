@@ -30,12 +30,8 @@ export class MessageController {
       const page = parseInt(req.query.page as string) || 1;
       const limit = parseInt(req.query.limit as string) || 50;
 
-      const result = await messageService.getConversation(
-        req.user!.userId,
-        userId,
-        page,
-        limit
-      );
+      const before = typeof req.query.before === "string" ? req.query.before : undefined;
+      const result = await messageService.getConversation(req.user!.userId, userId, page, limit, before);
       res.json(result);
     } catch (error) {
       sendError(res, error);

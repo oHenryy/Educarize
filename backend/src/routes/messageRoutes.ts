@@ -11,7 +11,7 @@ router.use(authenticate);
 
 router.post("/", validate({ body: s.sendMessageBody }), (req, res) => messageController.sendMessage(req, res));
 router.get("/conversations", (req, res) => messageController.getConversations(req, res));
-router.get("/conversations/:userId", validate({ query: s.paginationQuery }), (req, res) => messageController.getConversation(req, res));
+router.get("/conversations/:userId", validate({ query: s.conversationQuery }), (req, res) => messageController.getConversation(req, res));
 router.put("/:id/read", (req, res) => messageController.markAsRead(req, res));
 router.put("/conversations/:userId/read", (req, res) => messageController.markConversationAsRead(req, res));
 router.get("/unread-count", (req, res) => messageController.getUnreadCount(req, res));

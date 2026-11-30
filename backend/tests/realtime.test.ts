@@ -85,6 +85,17 @@ describe("tempo real (Socket.io)", () => {
     expect(await confirmed).toMatchObject({ content: "outra aba", receiverId: receiver.user.id });
   });
 
+  it("avisa o remetente quando a conversa é lida", async () => {
+    const sender = await registerUser();
+    const receiver = await registerUser();
+    const senderSocket = await connectAs(sender);
+    await api.post("/messages").set(auth(sender)).send({ receiverId: receiver.user.id, content: "leu?" });
+
+    const read = nextEvent<{ userId: string }>(senderSocket, "messages_read");
+    await api.get(`/messages/conversations/${sender.user.id}`).set(auth(receiver));
+    expect(await read).toEqual({ userId: receiver.user.id });
+  });
+
   it("mensagem pelo socket confirma ao remetente e chega ao destinatário", async () => {
     const sender = await registerUser();
     const receiver = await registerUser();
@@ -96,6 +107,28 @@ describe("tempo real (Socket.io)", () => {
 
     expect((await confirmed).content).toBe("olá via socket");
     expect((await delivered).content).toBe("olá via socket");
+  });
+
+  it("eventos sem dados ou com dados malformados respondem erro sem derrubar o servidor", async () => {
+    const user = await registerUser();
+    const other = await registerUser();
+    const [socket, otherSocket] = await Promise.all([connectAs(user), connectAs(other)]);
+
+    for (const event of ["send_message", "mark_as_read", "mark_conversation_as_read", "typing_start", "typing_stop"]) {
+      const empty = nextEvent<{ message: string }>(socket, "error");
+      socket.emit(event);
+      expect((await empty).message).toBe("Dados inválidos");
+
+      const malformed = nextEvent<{ message: string }>(socket, "error");
+      socket.emit(event, { receiverId: 42, messageId: ["x"], userId: null });
+      expect((await malformed).message).toBeTruthy();
+    }
+
+    // A conexão segue viva e os eventos válidos continuam funcionando.
+    const typing = nextEvent<{ userId: string; typing: boolean }>(otherSocket, "user_typing");
+    socket.emit("typing_start", { receiverId: other.user.id });
+    expect(await typing).toEqual({ userId: user.user.id, typing: true });
+    expect(socket.connected).toBe(true);
   });
 
   it("valida a mensagem enviada pelo socket", async () => {

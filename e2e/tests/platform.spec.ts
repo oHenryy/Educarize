@@ -1,6 +1,6 @@
 import fs from "fs";
 import { expect, test } from "@playwright/test";
-import { apiAs, lastEmailTo, linkPathFromEmail, login, newSession, register, runtimeProblems, Session } from "./support";
+import { API_URL, apiAs, lastEmailTo, linkPathFromEmail, login, newSession, register, runtimeProblems, Session } from "./support";
 
 const uid = Date.now().toString().slice(-6);
 /** Texto do contador do sino ("9+" a partir de 10). */
@@ -345,6 +345,22 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(result.locator(".rating-text-small")).toHaveText("5.0 (1 avaliação)");
   });
 
+  test("falha ao baixar uma página mostra um aviso com o menu, em vez de tela em branco", async ({ browser }) => {
+    // Contexto à parte: os erros provocados aqui não entram na checagem de console das outras sessões.
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    // Simula um deploy novo: o arquivo da página não existe mais (a recarga automática também falha).
+    await page.route("**/src/pages/ForgotPassword.tsx*", (route) => route.abort());
+    await page.goto("/forgot-password");
+    await expect(page.getByRole("heading", { name: "Algo deu errado nesta tela" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Entrar" })).toBeVisible();
+
+    await page.unroute("**/src/pages/ForgotPassword.tsx*");
+    await page.getByRole("button", { name: "Recarregar a página" }).click();
+    await expect(page.getByRole("heading", { name: "Esqueci minha senha" })).toBeVisible();
+    await context.close();
+  });
+
   test("qualquer pessoa verifica o certificado pelo código, sem login", async ({ browser }) => {
     const visitor = await newSession(browser, "visitante");
     await visitor.page.goto(`/certificates/verify/${verificationCode}`);
@@ -547,6 +563,10 @@ test.describe.serial("Educarize de ponta a ponta", () => {
     await expect(bia.page.locator(".messages-list").getByText(`Tempo real ${uid}`)).toBeVisible();
     await expect(bia.page.locator('input[placeholder="Digite sua mensagem..."]')).toHaveValue("");
     await expect(typing).toHaveCount(0);
+    // A Ana está com a conversa aberta: o ✓✓ de lida aparece para a Bia na hora.
+    await expect(
+      bia.page.locator(".message-item.own", { hasText: `Tempo real ${uid}` }).locator(".read-indicator")
+    ).toBeVisible();
     // Com a conversa aberta, a mensagem já conta como lida.
     await expect(ana.page.locator(".conversation-item", { hasText: "Bia Aluna" }).locator(".unread-badge")).toHaveCount(0);
     // O sino exibe "9+" a partir de 10 não lidas.
@@ -568,6 +588,53 @@ test.describe.serial("Educarize de ponta a ponta", () => {
       .toBe(true);
     await p.fill('input[placeholder="Buscar usuário..."]', "inexistente-xyz");
     await expect(p.getByText("Nenhum usuário encontrado")).toBeVisible();
+  });
+
+  test("o \"digitando...\" some sozinho quando a outra pessoa sai no meio", async () => {
+    await ana.page.goto("/messages");
+    await ana.page.locator(".conversations-sidebar").getByText("Bia Aluna").click();
+    await bia.page.goto("/messages");
+    await bia.page.locator(".conversations-sidebar").getByText("Ana Instrutora").click();
+    await bia.page.waitForTimeout(800); // aguarda o socket conectar
+
+    await bia.page.fill('input[placeholder="Digite sua mensagem..."]', "escrevendo...");
+    const typing = ana.page.getByText("Bia Aluna está digitando...");
+    await expect(typing).toBeVisible();
+    // Fechar a página não dá tempo de avisar que parou de digitar.
+    await bia.page.goto("about:blank");
+    await expect(typing).toHaveCount(0, { timeout: 8000 });
+    await bia.page.goto("/messages"); // os próximos testes usam a página da Bia para chamar a API
+  });
+
+  test("chat carrega as mensagens anteriores sem perder o lugar", async () => {
+    const biaMe = await apiAs<{ user: { id: string } }>(bia, "GET", "/auth/me");
+    // 55 mensagens: as 50 mais recentes abrem a conversa; as 5 primeiras ficam para "anteriores".
+    await caio.page.evaluate(
+      async ({ apiUrl, receiverId, uid }) => {
+        for (let i = 0; i < 55; i++) {
+          await fetch(`${apiUrl}/messages`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest" },
+            body: JSON.stringify({ receiverId, content: `Histórico ${uid} #${i}` }),
+          });
+        }
+      },
+      { apiUrl: API_URL, receiverId: biaMe.data.user.id, uid }
+    );
+
+    const p = bia.page;
+    await p.goto("/messages");
+    await p.locator(".conversations-sidebar").getByText("Caio Instrutor").click();
+    const list = p.locator(".messages-list");
+    await expect(list.getByText(`Histórico ${uid} #54`, { exact: true })).toBeVisible();
+    await expect(list.getByText(`Histórico ${uid} #4`, { exact: true })).toHaveCount(0);
+
+    await p.getByRole("button", { name: "Carregar mensagens anteriores" }).click();
+    await expect(list.getByText(`Histórico ${uid} #0`, { exact: true })).toBeAttached();
+    await expect(p.getByRole("button", { name: "Carregar mensagens anteriores" })).toHaveCount(0);
+    // Continua mostrando o trecho que estava na tela (não pula para o topo).
+    expect(await list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
   });
 
   test("notificações chegam na página aberta e o sino acompanha as leituras", async () => {

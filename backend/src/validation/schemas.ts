@@ -40,6 +40,9 @@ export const paginationQuery = z
   })
   .passthrough();
 
+/** Histórico de uma conversa: `before` (id de mensagem) traz as anteriores a ela, sem depender de página. */
+export const conversationQuery = paginationQuery.extend({ before: id.optional() });
+
 // ---------- auth / admin ----------
 export const registerBody = z.object({
   ...registerFields,

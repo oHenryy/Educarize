@@ -60,59 +60,40 @@ export class MessageService {
     return message;
   }
 
-  async getConversation(userId1: string, userId2: string, page: number = 1, limit: number = 50) {
-    const skip = (page - 1) * limit;
+  /**
+   * Histórico entre dois usuários, em ordem cronológica. Sem `before`, a página `page` a partir das mais recentes;
+   * com `before` (id de uma mensagem), as `limit` anteriores a ela — estável mesmo com mensagens novas chegando.
+   * Abrir a conversa marca como lidas as mensagens recebidas.
+   */
+  async getConversation(userId1: string, userId2: string, page: number = 1, limit: number = 50, before?: string) {
+    const where = {
+      OR: [
+        { senderId: userId1, receiverId: userId2 },
+        { senderId: userId2, receiverId: userId1 },
+      ],
+    };
+    const userSelect = { select: { id: true, name: true, avatarUrl: true } } as const;
 
-    const messages = await prisma.message.findMany({
-      where: {
-        OR: [
-          { senderId: userId1, receiverId: userId2 },
-          { senderId: userId2, receiverId: userId1 },
-        ],
-      },
-      include: {
-        sender: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        receiver: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-      skip,
-      take: limit,
-    });
+    const [found, total] = await Promise.all([
+      prisma.message.findMany({
+        where,
+        include: { sender: userSelect, receiver: userSelect },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        ...(before ? { cursor: { id: before }, skip: 1 } : { skip: (page - 1) * limit }),
+        // Um a mais só para saber se ainda há mensagens anteriores.
+        take: limit + 1,
+      }),
+      prisma.message.count({ where }),
+    ]);
+    const hasMore = found.length > limit;
     // Busca as mais recentes primeiro e devolve em ordem cronológica para exibição.
-    messages.reverse();
+    const messages = found.slice(0, limit).reverse();
 
-    const total = await prisma.message.count({
-      where: {
-        OR: [
-          { senderId: userId1, receiverId: userId2 },
-          { senderId: userId2, receiverId: userId1 },
-        ],
-      },
-    });
-
-    await prisma.message.updateMany({
-      where: {
-        receiverId: userId1,
-        senderId: userId2,
-        read: false,
-      },
-      data: { read: true },
-    });
+    await this.markConversationAsRead(userId1, userId2);
 
     return {
       messages,
+      hasMore,
       pagination: {
         page,
         limit,
@@ -204,14 +185,17 @@ export class MessageService {
       throw new HttpError(403, "Você não tem permissão para marcar esta mensagem como lida");
     }
 
-    return await prisma.message.update({
+    const updated = await prisma.message.update({
       where: { id: messageId },
       data: { read: true },
     });
+    if (!message.read) emitToUser(message.senderId, "messages_read", { userId, messageId });
+    return updated;
   }
 
+  /** Marca como lidas as mensagens recebidas de `otherUserId` e avisa o remetente (o ✓✓ aparece na hora). */
   async markConversationAsRead(userId: string, otherUserId: string) {
-    await prisma.message.updateMany({
+    const { count } = await prisma.message.updateMany({
       where: {
         senderId: otherUserId,
         receiverId: userId,
@@ -219,6 +203,7 @@ export class MessageService {
       },
       data: { read: true },
     });
+    if (count > 0) emitToUser(otherUserId, "messages_read", { userId });
   }
 
   async getUnreadCount(userId: string) {

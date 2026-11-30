@@ -2694,8 +2694,15 @@ A sessão é mantida em cookies **httpOnly** definidos pelo servidor (o token nu
       get: {
         tags: ["Mensagens"],
         summary: "Obter mensagens de uma conversa",
+        description:
+          "Mensagens em ordem cronológica (as mais recentes por padrão). Para as anteriores, envie em `before` o id da mais antiga já exibida. Abrir a conversa marca as recebidas como lidas e emite `messages_read` ao remetente pelo Socket.io.",
         security: [{ cookieAuth: [] }],
-        parameters: [{ name: "userId", in: "path", required: true, schema: { type: "string" } }],
+        parameters: [
+          { name: "userId", in: "path", required: true, schema: { type: "string" } },
+          { name: "before", in: "query", schema: { type: "string" }, description: "Id de mensagem: traz as anteriores a ela" },
+          { name: "page", in: "query", schema: { type: "integer", minimum: 1 } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 100 } }
+        ],
         responses: {
           "200": {
             description: "Lista de mensagens",
@@ -2707,7 +2714,8 @@ A sessão é mantida em cookies **httpOnly** definidos pelo servidor (o token nu
                     messages: {
                       type: "array",
                       items: { $ref: "#/components/schemas/Message" }
-                    }
+                    },
+                    hasMore: { type: "boolean", description: "Há mensagens anteriores às devolvidas" }
                   }
                 }
               }

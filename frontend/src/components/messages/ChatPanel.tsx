@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { getErrorMessage } from "../../api/client";
 import {
   useConversation,
@@ -26,11 +26,34 @@ export function ChatPanel({ partner }: { partner: ChatPartner }) {
   const markRead = useMarkConversationRead();
   const { partnerTyping, notifyTyping, stopTyping } = useTypingIndicator(partner.id);
   const [draft, setDraft] = useState("");
+  const listRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // Altura e rolagem da lista antes de carregar mensagens anteriores (para não pular de lugar).
+  const beforeOlderRef = useRef<{ height: number; top: number } | null>(null);
 
+  const messages = messagesQuery.data ?? [];
+  const firstId = messages[0]?.id;
+  const lastId = messages.at(-1)?.id;
+
+  // Mensagem nova no fim: rola até ela. Mensagens anteriores entram em cima e não mexem nisso.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messagesQuery.data]);
+    if (lastId) endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [lastId]);
+
+  // Mensagens anteriores entraram em cima: mantém na tela o que a pessoa estava lendo.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const before = beforeOlderRef.current;
+    if (!list || !before) return;
+    list.scrollTop = list.scrollHeight - before.height + before.top;
+    beforeOlderRef.current = null;
+  }, [firstId]);
+
+  const loadOlder = () => {
+    const list = listRef.current;
+    if (list) beforeOlderRef.current = { height: list.scrollHeight, top: list.scrollTop };
+    messagesQuery.fetchNextPage();
+  };
 
   // Mensagem recebida com a conversa aberta já foi vista.
   useSocketEvent<Message>("new_message", (message) => {
@@ -52,8 +75,6 @@ export function ChatPanel({ partner }: { partner: ChatPartner }) {
     );
   };
 
-  const messages = messagesQuery.data ?? [];
-
   return (
     <>
       <div className="chat-header">
@@ -66,7 +87,17 @@ export function ChatPanel({ partner }: { partner: ChatPartner }) {
         </div>
       </div>
 
-      <div className="messages-list">
+      <div className="messages-list" ref={listRef}>
+        {messagesQuery.hasNextPage && (
+          <button
+            type="button"
+            className="btn-link-small load-older"
+            onClick={loadOlder}
+            disabled={messagesQuery.isFetchingNextPage}
+          >
+            {messagesQuery.isFetchingNextPage ? "Carregando..." : "Carregar mensagens anteriores"}
+          </button>
+        )}
         {messagesQuery.isPending ? (
           <div className="loading">Carregando mensagens...</div>
         ) : messagesQuery.isError ? (

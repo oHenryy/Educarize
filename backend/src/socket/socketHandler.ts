@@ -3,7 +3,9 @@ import { parse as parseCookie } from "cookie";
 import { resolveUser } from "../middleware/authMiddleware";
 import { ACCESS_COOKIE } from "../utils/authCookies";
 import { MessageService } from "../services/messageService";
+import { z } from "zod";
 import { sendMessageBody } from "../validation/schemas";
+import { id } from "../validation/shared/content";
 import { toHttpResponse } from "../utils/httpError";
 import { setRealtimeServer } from "./realtime";
 
@@ -37,53 +39,57 @@ export function setupSocketIO(io: SocketServer) {
       console.log(`Usuário ${userId} desconectado`);
     });
 
-    socket.on("send_message", async (data: { receiverId: string; content: string }) => {
-      try {
-        const parsed = sendMessageBody.safeParse(data);
-        if (!parsed.success) {
-          socket.emit("error", { message: parsed.error.issues[0]?.message || "Mensagem inválida" });
+    /**
+     * Registra um evento do cliente com os dados validados por zod. Dados inválidos (ou ausentes) viram um evento
+     * "error" para o cliente, e falhas do handler nunca escapam: um erro solto aqui derrubaria o processo.
+     */
+    const handle = <T>(event: string, schema: z.ZodType<T>, handler: (data: T) => Promise<void> | void) => {
+      socket.on(event, async (raw: unknown) => {
+        // `socket.emit("evento")` chega sem dados: sem um objeto, nem chega ao schema.
+        const parsed = raw !== null && typeof raw === "object" ? schema.safeParse(raw) : null;
+        if (!parsed) {
+          socket.emit("error", { message: "Dados inválidos" });
           return;
         }
-        const { receiverId, content } = parsed.data;
+        if (!parsed.success) {
+          socket.emit("error", { message: parsed.error.issues[0]?.message || "Dados inválidos" });
+          return;
+        }
+        try {
+          await handler(parsed.data);
+        } catch (error) {
+          socket.emit("error", { message: toHttpResponse(error).body.error });
+        }
+      });
+    };
 
-        // "new_message" (destinatário) e "message_sent" (remetente) são emitidos pelo próprio MessageService.
-        await messageService.sendMessage(userId, receiverId, content);
+    handle("send_message", sendMessageBody, async ({ receiverId, content }) => {
+      // "new_message" (destinatário) e "message_sent" (remetente) são emitidos pelo próprio MessageService.
+      await messageService.sendMessage(userId, receiverId, content);
 
-        const unreadCount = await messageService.getUnreadCount(receiverId);
-        io.to(`user:${receiverId}`).emit("unread_count_update", { count: unreadCount });
+      const unreadCount = await messageService.getUnreadCount(receiverId);
+      io.to(`user:${receiverId}`).emit("unread_count_update", { count: unreadCount });
 
-        const conversations = await messageService.getConversations(receiverId);
-        io.to(`user:${receiverId}`).emit("conversations_update", conversations);
-      } catch (error) {
-        socket.emit("error", { message: toHttpResponse(error).body.error });
-      }
+      const conversations = await messageService.getConversations(receiverId);
+      io.to(`user:${receiverId}`).emit("conversations_update", conversations);
     });
 
-    socket.on("mark_as_read", async (data: { messageId: string }) => {
-      try {
-        await messageService.markAsRead(data.messageId, userId);
-        socket.emit("message_read", { messageId: data.messageId });
-      } catch (error) {
-        socket.emit("error", { message: toHttpResponse(error).body.error });
-      }
+    handle("mark_as_read", z.object({ messageId: id }), async ({ messageId }) => {
+      await messageService.markAsRead(messageId, userId);
+      socket.emit("message_read", { messageId });
     });
 
-    socket.on("mark_conversation_as_read", async (data: { userId: string }) => {
-      try {
-        await messageService.markConversationAsRead(userId, data.userId);
-        const conversations = await messageService.getConversations(userId);
-        socket.emit("conversations_update", conversations);
-      } catch (error) {
-        socket.emit("error", { message: toHttpResponse(error).body.error });
-      }
+    handle("mark_conversation_as_read", z.object({ userId: id }), async (data) => {
+      await messageService.markConversationAsRead(userId, data.userId);
+      socket.emit("conversations_update", await messageService.getConversations(userId));
     });
 
-    socket.on("typing_start", (data: { receiverId: string }) => {
-      io.to(`user:${data.receiverId}`).emit("user_typing", { userId, typing: true });
+    const typingPayload = z.object({ receiverId: id });
+    handle("typing_start", typingPayload, ({ receiverId }) => {
+      io.to(`user:${receiverId}`).emit("user_typing", { userId, typing: true });
     });
-
-    socket.on("typing_stop", (data: { receiverId: string }) => {
-      io.to(`user:${data.receiverId}`).emit("user_typing", { userId, typing: false });
+    handle("typing_stop", typingPayload, ({ receiverId }) => {
+      io.to(`user:${receiverId}`).emit("user_typing", { userId, typing: false });
     });
   });
 }

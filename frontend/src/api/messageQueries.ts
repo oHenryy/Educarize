@@ -1,4 +1,12 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { api } from "./client";
 import { queryKeys } from "./queryClient";
 import type { Conversation, Message, User } from "../types";
@@ -22,29 +30,59 @@ function clearUnread(queryClient: QueryClient, partnerId: string) {
   );
 }
 
-/** Histórico com uma pessoa (as 50 mensagens mais recentes). Abrir a conversa marca as recebidas como lidas. */
+/** Um trecho do histórico, em ordem cronológica. */
+export type ConversationPage = { messages: Message[]; hasMore: boolean };
+type ConversationCache = InfiniteData<ConversationPage, string | undefined>;
+
+/**
+ * Histórico com uma pessoa, em trechos de 50: o primeiro traz as mais recentes e cada `fetchNextPage` traz as
+ * anteriores à mais antiga já carregada. `data` já vem como uma lista única, em ordem cronológica.
+ * Abrir a conversa marca as recebidas como lidas.
+ */
 export function useConversation(partnerId: string) {
   const queryClient = useQueryClient();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: queryKeys.conversation(partnerId),
-    queryFn: async () => {
-      const { data } = await api.get<{ messages: Message[] }>(`/messages/conversations/${partnerId}`);
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.get<ConversationPage>(`/messages/conversations/${partnerId}`, {
+        params: { before: pageParam },
+      });
       // O próprio GET marca as mensagens recebidas como lidas no servidor.
-      clearUnread(queryClient, partnerId);
-      return data.messages;
+      if (!pageParam) clearUnread(queryClient, partnerId);
+      return { messages: data.messages, hasMore: data.hasMore };
     },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (page) => (page.hasMore ? page.messages[0]?.id : undefined),
+    // Os trechos estão do mais recente para o mais antigo; a tela quer tudo em ordem cronológica.
+    select: (data) => [...data.pages].reverse().flatMap((page) => page.messages),
   });
 }
 
+/** Aplica uma alteração às mensagens de todos os trechos carregados de uma conversa. */
+function updateConversation(queryClient: QueryClient, partnerId: string, update: (messages: Message[]) => Message[]) {
+  queryClient.setQueryData<ConversationCache>(queryKeys.conversation(partnerId), (data) =>
+    data && { ...data, pages: data.pages.map((page) => ({ ...page, messages: update(page.messages) })) }
+  );
+}
+
 /**
- * Mensagem nova (enviada ou recebida) entra no histórico em cache daquela conversa, sem repetir.
+ * Mensagem nova (enviada ou recebida) entra no fim do trecho mais recente da conversa em cache, sem repetir.
  * A lista de conversas muda de ordem e de prévia: é recarregada.
  */
 export function addMessageToCache(queryClient: QueryClient, partnerId: string, message: Message) {
-  queryClient.setQueryData<Message[]>(queryKeys.conversation(partnerId), (messages) =>
-    messages && !messages.some((m) => m.id === message.id) ? [...messages, message] : messages
-  );
+  queryClient.setQueryData<ConversationCache>(queryKeys.conversation(partnerId), (data) => {
+    if (!data || data.pages.some((page) => page.messages.some((m) => m.id === message.id))) return data;
+    const [newest, ...older] = data.pages;
+    return { ...data, pages: [{ ...newest, messages: [...newest.messages, message] }, ...older] };
+  });
   queryClient.invalidateQueries({ queryKey: queryKeys.conversations });
+}
+
+/** A outra pessoa leu o que enviei para ela (todas as mensagens ou só `messageId`): o ✓✓ aparece na hora. */
+export function markSentAsRead(queryClient: QueryClient, readerId: string, messageId?: string) {
+  updateConversation(queryClient, readerId, (messages) =>
+    messages.map((m) => (m.receiverId === readerId && (!messageId || m.id === messageId) ? { ...m, read: true } : m))
+  );
 }
 
 export function useSendMessage() {

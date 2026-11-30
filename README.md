@@ -187,7 +187,8 @@ Educarize/
   em `*Queries.ts`.
 - **Rotas e permissões:** ficam em `src/routes/AppRoutes.tsx`. `RequireAuth` protege grupos de rotas (logado,
   instrutor/administrador, administrador), então as páginas não repetem a checagem de papel. O menu
-  (`components/layout/Layout.tsx`) usa os mesmos papéis.
+  (`components/layout/Layout.tsx`) usa os mesmos papéis. Cada página é carregada só quando é aberta (`lazy`), o que
+  mantém pequeno o arquivo inicial do app.
 - **Validação:** os campos de curso, trilha, categoria, módulo, aula, quiz e questão (`@shared/content`) e os de conta
   — cadastro, login e senhas — (`@shared/account`) ficam em `backend/src/validation/shared/` e são importados pelos
   formulários do frontend. Uma regra nova vale para a API e para o formulário ao mesmo tempo. Campos de texto simples
@@ -364,10 +365,12 @@ Acesse `http://localhost:4000/docs` para ver a documentação Swagger completa d
 
 ### Recursos Adicionais
 
-- **WebSocket**: Mensagens diretas e notificações chegam em tempo real via Socket.io (uma conexão por usuário
+- **WebSocket**: Mensagens diretas, confirmações de leitura (✓✓) e notificações chegam em tempo real via Socket.io (uma conexão por usuário
   logado, autenticada pelo cookie da sessão; o frontend não consulta o servidor periodicamente)
 - **Listagens paginadas**: `GET /courses` devolve `{ courses, pagination }` (`page`, `limit` até 100); a busca de
-  usuários (`GET /auth/users?search=&roles=&limit=`) e a lista de conversas são calculadas no banco
+  usuários (`GET /auth/users?search=&roles=&limit=`) e a lista de conversas são calculadas no banco. O histórico de
+  uma conversa vem em trechos de 50: `GET /messages/conversations/:userId?before=<id>` traz as mensagens anteriores
+  a uma já exibida e informa `hasMore`
 - **Certificados**: Gerados automaticamente em PDF quando o aluno completa 100% do curso
 - **Notificações**: Sistema automático de notificações para eventos importantes
 - **Busca**: Busca avançada com múltiplos filtros e sugestões

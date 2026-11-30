@@ -65,6 +65,16 @@ describe("mensagens", () => {
     expect(contents).toHaveLength(50);
     expect(contents[0]).toBe("m5");
     expect(contents[49]).toBe("m54");
+    expect(res.body.hasMore).toBe(true);
+
+    // As anteriores vêm pelo id da mais antiga já exibida (uma mensagem nova no meio não desloca nada).
+    await api.post("/messages").set(auth(sender)).send({ receiverId: receiver.user.id, content: "nova" });
+    const older = await api
+      .get(`/messages/conversations/${sender.user.id}`)
+      .query({ before: res.body.messages[0].id })
+      .set(auth(receiver));
+    expect(older.body.messages.map((m: { content: string }) => m.content)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+    expect(older.body.hasMore).toBe(false);
   });
 
   it("não permite enviar mensagem para si mesmo", async () => {
